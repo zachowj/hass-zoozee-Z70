@@ -1,159 +1,152 @@
 # Examples
 
-This page provides ready-to-use examples for automations, dashboards, and blueprints
-with the zoozee Z70 robot vacuum custom integration.
-
-Replace entity IDs like `sensor.device_name_*` with your actual entity IDs after
-setting up the integration.
+Automations and dashboard cards for the zoozee Z70. The entity IDs below are the defaults; if you renamed the device
+or an entity, use your own.
 
 ## Automations
 
-### Notify when a sensor exceeds a threshold
+### Clean when everyone leaves
+
+Starts a clean when the last person leaves home, if the robot is on its dock.
 
 ```yaml
-automation:
-  - alias: "Alert when sensor is high"
-    trigger:
-      - trigger: numeric_state
-        entity_id: sensor.device_name_air_quality
-        above: 100
-    action:
-      - action: notify.notify
-        data:
-          title: "Air quality alert"
-          message: "Sensor value exceeded 100!"
+alias: Clean when everyone leaves
+triggers:
+  - trigger: state
+    entity_id: zone.home
+    to: "0"
+conditions:
+  - condition: state
+    entity_id: vacuum.zoozee_z70
+    state: docked
+actions:
+  - action: vacuum.start
+    target:
+      entity_id: vacuum.zoozee_z70
 ```
 
-### Turn on a switch when connectivity is lost
+### Send the robot home when someone arrives
 
 ```yaml
-automation:
-  - alias: "React to connectivity loss"
-    trigger:
-      - trigger: state
-        entity_id: binary_sensor.device_name_connectivity
-        to: "off"
-        for:
-          minutes: 5
-    action:
-      - action: switch.turn_off
-        target:
-          entity_id: switch.device_name_switch
-```
-
-### Call a service action on schedule
-
-```yaml
-automation:
-  - alias: "Refresh the data every morning"
-    trigger:
-      - trigger: time
-        at: "03:00:00"
-    action:
-      - action: zoozee.refresh_data
-        data:
-          config_entry_id: 01JG3T2Q6Z9K4V8P0N5R7X2M1A
-```
-
-### Use a blueprint for threshold alerts
-
-Save this as a blueprint file and import it in Home Assistant:
-
-```yaml
-blueprint:
-  name: zoozee Z70 robot vacuum — Threshold Alert
-  description: Send a notification when a sensor exceeds a configurable threshold.
-  domain: automation
-  input:
-    sensor_entity:
-      name: Sensor
-      selector:
-        entity:
-          domain: sensor
-          integration: zoozee
-    threshold:
-      name: Threshold value
-      selector:
-        number:
-          min: 0
-          max: 1000
-    notify_target:
-      name: Notification service
-      default: notify.notify
-      selector:
-        text:
-
-trigger:
+alias: Send the robot home when someone arrives
+triggers:
   - trigger: numeric_state
-    entity_id: !input sensor_entity
-    above: !input threshold
-
-action:
-  - action: !input notify_target
-    data:
-      message: >-
-        {{ state_attr(trigger.entity_id, 'friendly_name') }}
-        exceeded {{ threshold }} (current value: {{ trigger.to_state.state }}).
+    entity_id: zone.home
+    above: 0
+conditions:
+  - condition: state
+    entity_id: vacuum.zoozee_z70
+    state: cleaning
+actions:
+  - action: vacuum.return_to_base
+    target:
+      entity_id: vacuum.zoozee_z70
 ```
 
-## Dashboard Cards
+### Notify when a clean finishes, with the map
 
-### Sensor value card
+Sends the cleaning time, the area and a picture of the map when the robot gets back to its dock after cleaning.
+Replace `notify.mobile_app_your_phone` with your own notification action. The picture works in the Home Assistant
+Companion app.
 
 ```yaml
-type: sensor
-entity: sensor.device_name_air_quality
-name: Air Quality
-graph: line
+alias: Notify when the robot finishes cleaning
+triggers:
+  - trigger: state
+    entity_id: vacuum.zoozee_z70
+    from: returning
+    to: docked
+actions:
+  - action: notify.mobile_app_your_phone
+    data:
+      title: Cleaning finished
+      message: >-
+        Cleaned {{ states('sensor.zoozee_z70_cleaned_area') }} m² in
+        {{ states('sensor.zoozee_z70_cleaning_time') | round(0) }} minutes.
+      data:
+        image: "{{ state_attr('image.zoozee_z70_map', 'entity_picture') }}"
 ```
 
-### Device summary — entities card
+### Clean on weekday mornings
+
+```yaml
+alias: Clean on weekday mornings
+triggers:
+  - trigger: time
+    at: "10:00:00"
+conditions:
+  - condition: time
+    weekday: [mon, tue, wed, thu, fri]
+  - condition: state
+    entity_id: vacuum.zoozee_z70
+    state: docked
+  - condition: numeric_state
+    entity_id: sensor.zoozee_z70_battery
+    above: 50
+actions:
+  - action: vacuum.start
+    target:
+      entity_id: vacuum.zoozee_z70
+```
+
+### Drive to a spot to empty the dust bin
+
+Sends the robot to a fixed place, such as next to the trash can. Find the coordinates as described in [`zoozee.go_to`](CONFIGURATION.md#zoozeego_to).
+
+```yaml
+alias: Robot to the trash can
+sequence:
+  - action: zoozee.go_to
+    target:
+      entity_id: vacuum.zoozee_z70
+    data:
+      x: 1.25
+      y: -0.5
+```
+
+This one is a script, so you can run it from a dashboard button.
+
+## Dashboard cards
+
+### Vacuum controls
+
+```yaml
+type: tile
+entity: vacuum.zoozee_z70
+features:
+  - type: vacuum-commands
+    commands:
+      - start_pause
+      - stop
+      - return_home
+      - locate
+features_position: bottom
+```
+
+### Live map
+
+```yaml
+type: picture-entity
+entity: image.zoozee_z70_map
+show_name: false
+show_state: false
+```
+
+### Robot at a glance
 
 ```yaml
 type: entities
-title: My Device
+title: Zoozee Z70
 entities:
-  - entity: sensor.device_name_air_quality
-    name: Air Quality
-  - entity: binary_sensor.device_name_connectivity
-    name: Connected
-  - entity: binary_sensor.device_name_filter
-    name: Filter Status
-  - entity: switch.device_name_switch
-    name: Power
-  - entity: select.device_name_fan_speed
-    name: Fan Speed
-  - entity: number.device_name_threshold
-    name: Threshold
+  - entity: sensor.zoozee_z70_status
+  - entity: sensor.zoozee_z70_battery
+  - entity: binary_sensor.zoozee_z70_charging
+  - entity: sensor.zoozee_z70_cleaning_time
+  - entity: sensor.zoozee_z70_cleaned_area
+  - entity: binary_sensor.zoozee_z70_water_tank
 ```
 
-### Status badge — multiple entities
+## Related documentation
 
-```yaml
-type: glance
-title: Device Status
-entities:
-  - entity: binary_sensor.device_name_connectivity
-    name: Online
-  - entity: sensor.device_name_air_quality
-    name: Air Quality
-  - entity: binary_sensor.device_name_filter
-    name: Filter
-show_state: true
-```
-
-### History graph
-
-```yaml
-type: history-graph
-title: Air Quality (last 24 h)
-entities:
-  - entity: sensor.device_name_air_quality
-hours_to_show: 24
-```
-
-## Related Documentation
-
-- [Configuration Reference](./CONFIGURATION.md) - All configuration options
-- [Getting Started](./GETTING_STARTED.md) - Installation and initial setup
-- [GitHub Issues](https://github.com/zachowj/hass-zoozee-Z70/issues) - Report problems
+- [Getting started](GETTING_STARTED.md)
+- [Configuration reference](CONFIGURATION.md)

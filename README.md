@@ -11,13 +11,6 @@
 
 <!-- ha-marketplace:exclude-end -->
 
-<!--
-Uncomment and customize these badges if you want to use them:
-
-[![BuyMeCoffee][buymecoffeebadge]][buymecoffee]
-[![Discord][discord-shield]][discord]
--->
-
 <!-- ha-marketplace:exclude-start -->
 
 **✨ Develop in the cloud:** Want to contribute or customize this integration? Open it directly in GitHub Codespaces - no local setup required!
@@ -26,310 +19,111 @@ Uncomment and customize these badges if you want to use them:
 
 <!-- ha-marketplace:exclude-end -->
 
-## ✨ Features
+Control a zoozee Z70 robot vacuum from Home Assistant, entirely on your local network.
 
-- **Easy Setup**: Simple configuration through the UI - no YAML required
-- **Air Quality Monitoring**: Track AQI and PM2.5 levels in real-time
-- **Filter Management**: Monitor filter life and get replacement alerts
-- **Smart Control**: Adjust fan speed, target humidity, and operating modes
-- **Child Lock**: Safety feature to prevent accidental changes
+zoozee no longer runs its cloud service, but every Z70 still runs a small MQTT broker of its own, which the zoozee app
+used to talk to. This integration connects to that broker directly: no cloud account, no app and no MQTT broker of your
+own are needed.
 
-<details>
-<summary><strong>Setup and maintenance features</strong></summary>
+## Supported devices
 
-- **Diagnostic Info**: View filter life, runtime hours, and device statistics
-- **Reconfigurable**: Change credentials anytime without removing the integration
-- **Options Flow**: Choose when the filter replacement warning turns on
-- **Custom Actions**: Advanced control with built-in actions
+- **zoozee Z70** robot vacuum.
 
-</details>
+Other zoozee or Lambot models may speak the same protocol, but only the Z70 has been tried.
 
-**This integration will set up the following platforms.**
+## What you can do
 
-| Platform        | Description                                              |
-| --------------- | -------------------------------------------------------- |
-| `sensor`        | Air quality index (AQI), PM2.5, filter life, and runtime |
-| `binary_sensor` | API connection status and filter replacement alert       |
-| `switch`        | Child lock and LED display controls                      |
-| `select`        | Fan speed selection (Low/Medium/High/Auto)               |
-| `number`        | Target humidity setting (30-80%)                         |
-| `button`        | Reset filter timer after replacement                     |
-| `fan`           | Air purifier fan control with speed settings             |
+- **Start, pause, stop and send the robot home**, and play its locate sound.
+- **Set the suction level**: quiet, normal, high or max.
+- **Spot clean** where the robot is standing, or **drive it to a point** on its map with the `zoozee.go_to` action.
+- **See the map** the robot has built, with its rooms in different colors, the trail of the last clean, the dock and
+  where the robot is now. The map updates while the robot cleans.
+- **Follow what it is doing**: battery level, a detailed status (29 states, such as cleaning, returning to dock and charging),
+  the time and area of the current clean, whether it is charging and whether the water tank is fitted.
 
-> [!TIP]
-> **Interactive Demo:** The entities are interconnected for demonstration.
-> Press the **Reset Filter Timer** button to see **Filter Life Remaining** update to 100%.
-> Changing the **Air Purifier** fan speed syncs the **Fan Speed** select, and vice versa.
+The robot tells Home Assistant about most changes as they happen, so states update within seconds.
 
-## 🚀 Quick Start
+**This integration sets up the following platforms:**
 
-### Step 1: Install the Integration
+| Platform        | Entities                                                                                                                        |
+| --------------- | ------------------------------------------------------------------------------------------------------------------------------- |
+| `vacuum`        | The robot: start, pause, stop, return to dock, locate, spot clean, fan speed                                                    |
+| `image`         | Map                                                                                                                             |
+| `sensor`        | Battery, Status, Cleaning time, Cleaned area; IP address, Wi-Fi network and board temperature (diagnostic, disabled by default) |
+| `binary_sensor` | Charging, Water tank                                                                                                            |
 
-**Prerequisites:** Home Assistant 2026.12 or newer, which has the Marketplace built in (**Settings** → **Marketplace**).
+The full list, with what each value means: [Configuration reference](docs/user/CONFIGURATION.md).
+
+## Use cases
+
+- Start a clean when everyone has left the house, and send the robot home when someone arrives.
+- Get a notification when a clean finishes, with the map attached.
+- Show the live map on a wall tablet.
+- Send the robot to a fixed spot, such as the trash can, so it is easy to empty.
+
+Automation and dashboard examples: [Examples](docs/user/EXAMPLES.md).
+
+## Quick start
+
+**Prerequisites:**
+
+- Home Assistant 2026.12 or newer, which has the Marketplace built in (**Settings** > **Marketplace**).
+- The Z70 on your Wi-Fi network, with a fixed IP address reserved for it in your router.
+- Home Assistant able to reach the robot on TCP port 19883.
+
+### Install
 
 In the Marketplace, open this repository and select **Download**. It loads right away, without a restart.
 
 <!-- ha-marketplace:exclude-start -->
 
-Click the button below to open this repository in the Marketplace:
-
-[![Open your Home Assistant instance and open this repository in the Marketplace.](https://my.home-assistant.io/badges/marketplace_repository.svg)](https://my.home-assistant.io/redirect/marketplace_repository/?owner=jpawlowski&repository=hass-zoozee-Z70&category=integration)
+[![Open your Home Assistant instance and open this repository in the Marketplace.](https://my.home-assistant.io/badges/marketplace_repository.svg)](https://my.home-assistant.io/redirect/marketplace_repository/?owner=zachowj&repository=hass-zoozee-Z70&category=integration)
 
 An installation made through HACS earlier carries over to the Marketplace on its own.
 
-> [!NOTE]
-> The My Home Assistant redirect will first take you to a landing page. Click the button there to open your Home Assistant instance.
-
 <details>
-<summary><strong>Manual Installation (Advanced)</strong></summary>
+<summary><strong>Manual installation</strong></summary>
 
-If you prefer not to use the Marketplace:
-
-1. Download `zoozee.zip` from the [latest release][releases]
-2. Unpack it into a new folder `custom_components/zoozee/` in your Home Assistant configuration directory; its files are at the root of the archive
-3. Restart Home Assistant
+1. Download `zoozee.zip` from the [latest release][releases].
+2. Unpack it into a new folder `custom_components/zoozee/` in your Home Assistant configuration directory; its files
+   are at the root of the archive.
+3. Restart Home Assistant.
 
 </details>
 <!-- ha-marketplace:exclude-end -->
 
-### Step 2: Add and Configure the Integration
-
-**Important:** Install the integration first (see Step 1).
-
-#### Option 1: One-Click Setup (Quick)
-
-Click the button below to open the configuration dialog:
+### Add the robot
 
 [![Open your Home Assistant instance and start setting up a new integration.](https://my.home-assistant.io/badges/config_flow_start.svg)](https://my.home-assistant.io/redirect/config_flow_start/?domain=zoozee)
 
-Follow the setup wizard:
+Or go to **Settings** > **Devices & services**, select **Add integration** and search for **zoozee Z70 robot vacuum**.
 
-1. Enter your username
-2. Enter your password
-3. Click Submit
+1. Enter the robot's IP address as **Host**.
+2. Select **Submit**. The integration finds the robot's device ID by itself.
 
-That's it! The integration will start loading your data.
+That is all most people need. Every setting, and what to do when the device ID is not found:
+[Getting started](docs/user/GETTING_STARTED.md).
 
-#### Option 2: Manual Configuration
+## Known limitations
 
-1. Go to **Settings** → **Devices & Services**
-2. Click **"+ Add Integration"**
-3. Search for "zoozee Z70 robot vacuum"
-4. Follow the same setup steps as Option 1
-
-### Step 3: Adjust Settings (Optional)
-
-After setup, you can adjust options:
-
-1. Go to **Settings** → **Devices & Services**
-2. Find **zoozee Z70 robot vacuum**
-3. Click **Configure** to adjust:
-   - Update interval (how often to refresh data)
-   - Enable debug logging
-
-You can also **Reconfigure** your credentials anytime without removing the integration.
-
-### Step 4: Start Using!
-
-The integration creates several entities for your air purifier:
-
-- **Sensors**: Air quality index, PM2.5 levels, filter life remaining, total runtime
-- **Binary Sensors**: API connection status, filter replacement alert
-- **Switches**: Child lock, LED display control
-- **Select**: Fan speed (Low/Medium/High/Auto)
-- **Number**: Target humidity (30-80%)
-- **Button**: Reset filter timer
-- **Fan**: Air purifier fan control
-
-Find all entities in **Settings** → **Devices & Services** → **zoozee Z70 robot vacuum** → click on the device.
-
-## Available Entities
-
-### Sensors
-
-- **Air Quality Index (AQI)**: Real-time air quality measurement (0-500 scale)
-  - Includes air quality category (Good/Moderate/Unhealthy/etc.)
-  - Health recommendations based on current AQI
-- **PM2.5**: Fine particulate matter concentration in µg/m³
-- **Filter Life Remaining** (Diagnostic): Shows remaining filter life as percentage
-- **Total Runtime** (Diagnostic): Total operating hours of the device
-
-### Binary Sensors
-
-- **API Connection**: Shows whether the connection to the API is active
-  - On: Connected and receiving data
-  - Off: Connection lost or authentication failed
-  - Shows update interval and API endpoint information
-- **Filter Replacement Needed**: Alerts when filter needs replacement
-  - Shows estimated days remaining
-  - Turns on when filter life is low
-
-### Switches
-
-- **Child Lock**: Prevents accidental button presses on the device
-  - Icon changes based on state (locked/unlocked)
-- **LED Display**: Enable/disable the LED display
-  - Disabled by default - enable in entity settings if needed
-
-### Select
-
-- **Fan Speed**: Choose from Low, Medium, High, or Auto
-  - Icon changes dynamically based on selected speed
-  - Auto mode adjusts speed based on air quality
-  - Syncs bidirectionally with the Air Purifier fan entity
-
-### Number
-
-- **Target Humidity**: Set desired humidity level (30-80%)
-  - Adjustable in 5% increments
-  - Displayed as a slider in the UI
-
-### Button
-
-- **Reset Filter Timer**: Reset the filter life to 100%
-  - Press to reset after replacing the filter
-  - Instantly updates the Filter Life Remaining sensor
-
-### Fan
-
-- **Air Purifier**: Control the air purifier fan speed and power
-  - Three speed levels: Low, Medium, High
-  - Syncs bidirectionally with the Fan Speed select entity
-  - Turn on/off functionality
-
-## Custom Actions
-
-The integration provides actions for advanced automation:
-
-### `zoozee.your_action_name`
-
-Perform a custom action (customize this for your needs).
-
-<details>
-<summary><strong>Example</strong></summary>
-
-```yaml
-action: zoozee.your_action_name
-data:
-  # Add your parameters here
-```
-
-</details>
-
-### `zoozee.refresh_data`
-
-Manually refresh data from the API without waiting for the update interval.
-
-<details>
-<summary><strong>Example</strong></summary>
-
-```yaml
-action: zoozee.refresh_data
-data:
-  config_entry_id: 01JG3T2Q6Z9K4V8P0N5R7X2M1A # your config entry; the action editor lets you pick it
-```
-
-</details>
-
-Use these actions in automations or scripts for more control.
-
-## Configuration Options
-
-### During Setup
-
-| Name     | Required | Description           |
-| -------- | -------- | --------------------- |
-| Username | Yes      | Your account username |
-| Password | Yes      | Your account password |
-
-### After Setup (Options)
-
-You can change these anytime by clicking **Configure**:
-
-| Name             | Default | Description                |
-| ---------------- | ------- | -------------------------- |
-| Update Interval  | 1 hour  | How often to refresh data  |
-| Enable Debugging | Off     | Enable extra debug logging |
+- **No room cleaning yet.** The map shows the robot's rooms, but starting a clean of selected rooms is not supported
+  yet.
+- **Settings the app could change are not available**: child lock, do not disturb, voice volume and mop mode. Their
+  commands have not been worked out yet.
+- **No error reports yet.** When the robot gets stuck or a brush jams, Home Assistant does not show it.
+- **Virtual walls and no-go zones** are not drawn on the map.
+- **The robot's map coordinates** are needed for `zoozee.go_to`; there is no point-and-click picker.
+- **One robot per IP address.** Several robots work, each set up on its own.
 
 ## Troubleshooting
 
-### Authentication Issues
+The common problems, debug logging and diagnostics: [Getting started › Troubleshooting](docs/user/GETTING_STARTED.md#troubleshooting).
 
-#### Reauthentication
+## Documentation
 
-If your credentials expire or change, Home Assistant will automatically prompt you to reauthenticate:
-
-1. Go to **Settings** → **Devices & Services**
-2. Look for **"Action Required"** or **"Configuration Required"** message on the integration
-3. Click **"Reconfigure"** or follow the prompt
-4. Enter your updated credentials
-5. Click Submit
-
-The integration will automatically resume normal operation with the new credentials.
-
-#### Manual Credential Update
-
-You can also update credentials at any time without waiting for an error:
-
-1. Go to **Settings** → **Devices & Services**
-2. Find **zoozee Z70 robot vacuum**
-3. Click the **3 dots menu** → **Reconfigure**
-4. Enter new username/password
-5. Click Submit
-
-#### Connection Status
-
-Monitor your connection status with the **API Connection** binary sensor:
-
-- **On** (Connected): Integration is receiving data normally
-- **Off** (Disconnected): Connection lost or authentication failed
-  - Check the binary sensor attributes for diagnostic information
-  - Verify credentials if authentication failed
-  - Check network connectivity
-
-### Enable Debug Logging
-
-To enable debug logging for this integration, add a `logger` entry to your `configuration.yaml`:
-
-<details>
-<summary><strong>Debug logging configuration</strong></summary>
-
-```yaml
-logger:
-  default: info
-  logs:
-    custom_components.zoozee: debug
-```
-
-</details>
-
-<details>
-<summary><strong>Download diagnostics</strong></summary>
-
-1. Go to **Settings** → **Devices & Services** → **zoozee Z70 robot vacuum**
-2. Open the **3 dots menu** and select **Download diagnostics**
-
-</details>
-
-### Common Issues
-
-#### Authentication Errors
-
-If you receive authentication errors:
-
-1. Verify your username and password are correct
-2. Check that your account has the necessary permissions
-3. Wait for the automatic reauthentication prompt, or manually reconfigure
-4. Check the API Connection binary sensor for status
-
-#### Device Not Responding
-
-If your device is not responding:
-
-1. Check the **API Connection** binary sensor - it should be "On"
-2. Check your network connection
-3. Verify the device is powered on
-4. Check the integration diagnostics (see **Download diagnostics** above)
+- [Getting started](docs/user/GETTING_STARTED.md): installation, setup, troubleshooting and removal
+- [Configuration reference](docs/user/CONFIGURATION.md): setup fields, entities, actions and how data updates
+- [Examples](docs/user/EXAMPLES.md): automations and dashboard cards
 
 <!-- ha-marketplace:exclude-start -->
 
@@ -436,23 +230,19 @@ script/develop          # Home Assistant runs at http://localhost:8123
 ## 🤖 AI-Assisted Development
 
 > [!NOTE]
-> **Transparency Notice:** This integration was developed with assistance from AI coding agents (GitHub Copilot,
-> Claude, and others). AI assistance by itself neither guarantees nor rules out software quality. To make an informed
-> installation decision, review the project's stated maturity, known limitations, automated test coverage, real-device
-> testing, and the extent of human review. The maintainer should replace the fields below with accurate project-specific
-> details rather than implying checks that were not performed. See the blueprint's [`AI_POLICY.md`](AI_POLICY.md) for
-> guidance.
+> **Transparency Notice:** This integration was developed with assistance from AI coding agents. AI assistance by
+> itself neither guarantees nor rules out software quality. See [`AI_POLICY.md`](AI_POLICY.md).
 >
-> - **AI assistance:** limited / substantial / predominant
-> - **Human review:** complete / partial / spot-checked / not performed
-> - **Automated tests:** [describe or state "not performed"]
-> - **Real-device or service testing:** [describe or state "not performed"]
-> - **Work behind it:** [devices or accounts tested, how long it has been maintained, or state "not stated"]
-> - **Maturity and known limitations:** [describe]
+> - **AI assistance:** predominant — Claude wrote most of the code, from the maintainer's protocol notes and captures
+> - **Human review:** [maintainer to state: complete / partial / spot-checked / not performed]
+> - **Automated tests:** a pytest suite covering the protocol, MQTT client, coordinator, config flow, every entity, the
+>   map decoder and renderer, and diagnostics, run against a simulated robot
+> - **Real-device testing:** one Z70, on firmware 4.0.0: setup with device ID detection; start, pause, resume, return
+>   to dock, locate and fan speed; and the map during a live clean
+> - **Work behind it:** the protocol was worked out from the maintainer's captures of the zoozee app and robot
+> - **Maturity and known limitations:** experimental, before 1.0; see [Known limitations](#known-limitations)
 >
 > If you encounter unexpected behavior, please [open an issue](../../issues) on GitHub.
->
-> _This section can be removed or modified if AI assistance was not used in your integration's development._
 
 ---
 
@@ -474,11 +264,4 @@ This project is licensed under the MIT License - see the [LICENSE](LICENSE) file
 [maintenance-shield]: https://img.shields.io/badge/maintainer-%40zachowj-blue.svg?style=for-the-badge
 [releases-shield]: https://img.shields.io/github/release/zachowj/hass-zoozee-Z70.svg?style=for-the-badge
 [releases]: https://github.com/zachowj/hass-zoozee-Z70/releases
-[user_profile]: https://github.com/jpawlowski
-
-<!-- Optional badge definitions - uncomment if needed:
-[buymecoffee]: https://www.buymeacoffee.com/jpawlowski
-[buymecoffeebadge]: https://img.shields.io/badge/buy%20me%20a%20coffee-donate-yellow.svg?style=for-the-badge
-[discord]: https://discord.gg/Qa5fW2R
-[discord-shield]: https://img.shields.io/discord/330944238910963714.svg?style=for-the-badge
--->
+[user_profile]: https://github.com/zachowj

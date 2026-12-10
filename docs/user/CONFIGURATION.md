@@ -1,236 +1,160 @@
-# Configuration Reference
+# Configuration reference
 
-This document describes all configuration options and settings available in the zoozee Z70 robot vacuum custom integration.
+Everything you can set, every entity the integration creates, its actions, and how it keeps its data up to date.
 
-## Integration Configuration
+## Setup fields
 
-### Initial Setup Options
+| Field         | Required | Default     | Description                                                |
+| ------------- | -------- | ----------- | ---------------------------------------------------------- |
+| **Host**      | Yes      | —           | The robot's IP address or hostname.                        |
+| **Port**      | No       | `19883`     | The port of the robot's MQTT broker.                       |
+| **Username**  | No       | `Lambot`    | The broker's username.                                     |
+| **Password**  | No       | `lambot123` | The broker's password.                                     |
+| **Device ID** | Rarely   | —           | Asked for only when the robot does not announce it itself. |
 
-These options are configured during initial setup via the Home Assistant UI.
+**Port**, **Username** and **Password** are in the collapsed **Broker connection** section. The robot's firmware sets
+them, and they are the same on every Z70, so leave them as they are.
 
-#### Connection Settings
+There are no options to change after setup. To change the host, use **Reconfigure**: see [Getting started › Change
+the IP address](GETTING_STARTED.md#change-the-ip-address).
 
-| Option      | Type    | Required | Default | Description                                  |
-| ----------- | ------- | -------- | ------- | -------------------------------------------- |
-| **Host**    | string  | Yes      | -       | Hostname or IP address of the device/service |
-| **Port**    | integer | No       | 8080    | Connection port                              |
-| **API Key** | string  | Yes\*    | -       | Authentication key or token                  |
-| **Use SSL** | boolean | No       | false   | Enable HTTPS connection                      |
+## Entities
 
-\*Required if the device/service requires authentication.
+All entities belong to one device, **Zoozee Z70**, which also shows the robot's firmware version.
 
-#### Update Settings
+### Vacuum
 
-| Option   | Type   | Required | Default  | Description                                |
-| -------- | ------ | -------- | -------- | ------------------------------------------ |
-| **Name** | string | No       | "Device" | Friendly name for the integration instance |
+The robot itself, named after the device.
 
-### Options Flow (Reconfiguration)
+| Control        | What it does                                                     |
+| -------------- | ---------------------------------------------------------------- |
+| Start          | Starts a full clean, or resumes a paused one.                    |
+| Pause          | Pauses the current task.                                         |
+| Stop           | Stops the current task.                                          |
+| Return to dock | Sends the robot to its dock.                                     |
+| Locate         | Makes the robot announce itself.                                 |
+| Clean spot     | Cleans a small area around the spot where the robot is now.      |
+| Fan speed      | Suction level: `quiet`, `normal`, `high` or `max`.               |
+| Send command   | Sends a raw protocol command; see [Send command](#send-command). |
 
-After initial setup, you can modify settings:
+Its state is one of Home Assistant's vacuum states, derived from the robot's detailed status:
 
-1. Go to **Settings** → **Devices & Services**
-2. Find "zoozee Z70 robot vacuum"
-3. Click **Configure**
-4. Modify settings
-5. Click **Submit**
+| Vacuum state | Robot statuses                                                                   |
+| ------------ | -------------------------------------------------------------------------------- |
+| Docked       | Charging, Fully charged, Charging to resume cleaning                             |
+| Returning    | Returning to charge, Returning to dock                                           |
+| Cleaning     | Any cleaning, spot, region, room, drawn area, edge or exploring task, and Moving |
+| Paused       | Any of those tasks paused, and Return to dock paused                             |
+| Idle         | Everything else, such as Idle, Relocating and Updating firmware                  |
 
-**Available options:**
+The **Status** sensor shows the detailed status.
 
-- Filter replacement threshold: the remaining filter life, in percent, below which the filter replacement warning turns on
-- Name/identifier
-- Connection timeout
-- Additional features (device-specific)
+### Map
 
-## Entity Configuration
+An image of the map the robot has built:
 
-### Entity Customization
+- Floor in a different color for each room, walls in dark gray, unexplored space transparent.
+- The trail of the current clean, or of the last one, in white.
+- The route the robot is about to drive, such as its way back to the dock, as a thin dark line.
+- The dock as a green square, the robot as a red circle with a line showing the direction it faces.
 
-Customize entities via the UI or `configuration.yaml`:
+North on the robot's map is up. The image changes when the map, the trail or the route changes, or when the robot
+moves more than 10 cm. Its state is the time the image last changed.
 
-#### Via Home Assistant UI
+### Sensors
 
-1. Go to **Settings** → **Devices & Services** → **Entities**
-2. Find and click the entity
-3. Click the settings icon
-4. Modify:
-   - Entity ID
-   - Name
-   - Icon
-   - Device class (for applicable entities)
-   - Area assignment
+| Sensor            | Unit | Description                                                                         |
+| ----------------- | ---- | ----------------------------------------------------------------------------------- |
+| Battery           | %    | Charge level.                                                                       |
+| Status            | —    | What the robot is doing, as one of the 29 statuses below.                           |
+| Cleaning time     | min  | Duration of the current clean, or the last one. Starts again at each clean.         |
+| Cleaned area      | m²   | Area covered in the current clean, or the last one. Starts again at each clean.     |
+| IP address        | —    | The robot's IP address. Diagnostic, disabled by default.                            |
+| Wi-Fi network     | —    | The name of the network the robot is connected to. Diagnostic, disabled by default. |
+| Board temperature | °C   | The temperature of the robot's main board. Diagnostic, disabled by default.         |
 
-#### Via configuration.yaml
+**Status** values: Idle, Charging, Fully charged, Charging to resume cleaning, Returning to charge, Returning to dock,
+Cleaning, Cleaning paused, Relocating, Moving, Unknown, Spot cleaning, Spot cleaning paused, Return to dock paused,
+Cleaning region, Region cleaning paused, Cleaning drawn area, Drawn area cleaning paused, Cleaning rooms, Room
+cleaning paused, Exploring, Exploring paused, Edge cleaning, Edge cleaning paused, Online, Offline, Updating firmware,
+Updating voice pack and Connecting.
 
-```yaml
-homeassistant:
-  customize:
-    sensor.device_name_sensor:
-      friendly_name: "Custom Sensor Name"
-      icon: mdi:custom-icon
-      unit_of_measurement: "units"
-```
+Some of these come from features this integration cannot start yet, such as room or edge cleaning; they still show
+when a clean of that kind runs.
 
-### Disabling Entities
+### Binary sensors
 
-If you don't need certain entities:
-
-1. Go to **Settings** → **Devices & Services** → **Entities**
-2. Find the entity
-3. Click it, then click **Settings** icon
-4. Toggle **Enable entity** off
-
-Disabled entities won't update or consume resources.
+| Binary sensor | On when                   |
+| ------------- | ------------------------- |
+| Charging      | The battery is charging.  |
+| Water tank    | The water tank is fitted. |
 
 ## Actions
 
-The integration provides the following actions:
+### `zoozee.go_to`
 
-### `zoozee.refresh_data`
+Drives the robot to a point on its map.
 
-Fetch the current device state immediately instead of waiting for the next poll.
+| Field | Required | Description                                             |
+| ----- | -------- | ------------------------------------------------------- |
+| `x`   | Yes      | The point's x coordinate on the robot's map, in meters. |
+| `y`   | Yes      | The point's y coordinate on the robot's map, in meters. |
 
-**Action data:**
-
-| Parameter         | Type   | Required | Description                        |
-| ----------------- | ------ | -------- | ---------------------------------- |
-| `config_entry_id` | string | Yes      | The configuration entry to refresh |
-
-The action returns `refreshed_at`, `success` and `value_count`, so an automation can react to
-whether the refresh actually produced data.
-
-**Example:**
+The target is a `zoozee` vacuum entity.
 
 ```yaml
-action: zoozee.refresh_data
+action: zoozee.go_to
+target:
+  entity_id: vacuum.zoozee_z70
 data:
-  config_entry_id: 01JG3T2Q6Z9K4V8P0N5R7X2M1A
+  x: 1.25
+  y: -0.5
 ```
 
-### Using actions in automations
+**Finding a point's coordinates:** drive or carry the robot to the spot, wait a few seconds, then [download the
+diagnostics](GETTING_STARTED.md#diagnostics). The `pose` entry holds the robot's `x` and `y`. The dock is at
+`dock_pose`. The map's origin and orientation are the robot's own and stay the same as long as it keeps its map.
+
+### Send command
+
+Home Assistant's `vacuum.send_command` action sends one raw protocol command to the robot: `command` is the command
+number, `params` its payload. This is for experimenting; a wrong command can change settings or delete the robot's
+map, so use it only when you know what the command does.
 
 ```yaml
-automation:
-  - alias: "Refresh at sunset"
-    trigger:
-      - trigger: sun
-        event: sunset
-    action:
-      - action: zoozee.refresh_data
-        data:
-          config_entry_id: 01JG3T2Q6Z9K4V8P0N5R7X2M1A
+action: vacuum.send_command
+target:
+  entity_id: vacuum.zoozee_z70
+data:
+  command: "56"
 ```
 
-## Advanced Configuration
+## How data updates
 
-### Multiple Instances
+The integration keeps one connection open to the robot's MQTT broker.
 
-You can add multiple instances of this integration for different devices:
+- **The robot reports changes itself**, as they happen: status, battery, charging, position and the map around it
+  while it cleans. States change within seconds.
+- **It also asks for a full report** every 10 seconds while the robot is busy, and every 45 seconds while it is idle
+  or docked. While it is busy, the same request fetches the newest part of the trail.
+- **The whole map and the room map** are fetched when the integration starts and again when a clean ends.
+- After a command, the robot reports its new state about 6 seconds later.
+- When the connection drops, the integration reconnects by itself, waiting a little longer after each failed try, up
+  to 30 seconds. The entities are unavailable meanwhile. They also become unavailable when the robot stops answering
+  for three report intervals in a row.
 
-1. Go to **Settings** → **Devices & Services**
-2. Click **+ Add Integration**
-3. Search for "zoozee Z70 robot vacuum"
-4. Configure with different connection details
+## Several robots
 
-Each instance creates separate entities with unique entity IDs.
+Add the integration once for each robot. Each robot is identified by its MAC address, so adding the same robot twice
+is refused, and its entities keep their history when its IP address changes.
 
-### Network Configuration
+## Diagnostic data
 
-If the device is on a different network or behind a firewall:
+**Download diagnostics** gives the connection status and everything the robot has reported. It leaves out the robot's
+address, device ID, MAC address, Wi-Fi network and the broker login. Maps, the trail and the route are reduced to
+their size, because they show the layout of your home.
 
-- Ensure ports are open (default: 8080)
-- Configure port forwarding if needed
-- Consider VPN for remote access
-- Some devices may require static IP addresses
+## Related documentation
 
-### Polling Behavior
-
-The integration polls the device at a fixed interval chosen to suit it; the interval is not configurable. To fetch
-the current state sooner, call the `refresh_data` action, or use Home Assistant's
-[polling options](https://www.home-assistant.io/common-tasks/general/#defining-a-custom-polling-interval) to disable
-polling and drive updates from an automation.
-
-## Diagnostic Data
-
-The integration provides diagnostic data for troubleshooting:
-
-1. Go to **Settings** → **Devices & Services**
-2. Find "zoozee Z70 robot vacuum"
-3. Click on the device
-4. Click **Download Diagnostics**
-
-Diagnostic data includes:
-
-- Connection status
-- Last update timestamp
-- API response data
-- Entity states
-- Error history
-
-**Privacy note:** Diagnostic data may contain sensitive information. Review before sharing.
-
-## Blueprints
-
-The integration works with Home Assistant Blueprints for reusable automations:
-
-### Example Blueprint
-
-```yaml
-blueprint:
-  name: zoozee Z70 robot vacuum Alert
-  description: Send notification when sensor exceeds threshold
-  domain: automation
-  input:
-    sensor_entity:
-      name: Sensor
-      selector:
-        entity:
-          domain: sensor
-          integration: zoozee
-    threshold:
-      name: Threshold
-      selector:
-        number:
-          min: 0
-          max: 100
-
-trigger:
-  - trigger: numeric_state
-    entity_id: !input sensor_entity
-    above: !input threshold
-
-action:
-  - action: notify.notify
-    data:
-      message: "Sensor exceeded threshold!"
-```
-
-## Configuration Examples
-
-See [EXAMPLES.md](./EXAMPLES.md) for complete automation and dashboard examples.
-
-## Troubleshooting Configuration
-
-### Config Entry Fails to Load
-
-If the integration fails to load after configuration:
-
-1. Check Home Assistant logs for errors
-2. Verify connection details are correct
-3. Test connectivity from Home Assistant to the device
-4. Try removing and re-adding the integration
-
-### Options Don't Save
-
-If configuration changes aren't persisted:
-
-1. Check for validation errors in the UI
-2. Ensure values are within allowed ranges
-3. Review logs for detailed error messages
-4. Try restarting Home Assistant
-
-## Related Documentation
-
-- [Getting Started](./GETTING_STARTED.md) - Installation and initial setup
-- [Examples](./EXAMPLES.md) - Automation and dashboard examples
-- [GitHub Issues](https://github.com/zachowj/hass-zoozee-Z70/issues) - Report problems
+- [Getting started](GETTING_STARTED.md)
+- [Examples](EXAMPLES.md)

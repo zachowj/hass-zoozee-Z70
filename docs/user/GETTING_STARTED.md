@@ -1,185 +1,152 @@
-# Getting Started with zoozee Z70 robot vacuum
+# Getting started with zoozee Z70 robot vacuum
 
-This guide will help you install and set up the zoozee Z70 robot vacuum custom integration for Home Assistant.
+This guide walks you through installing the integration, adding your robot, fixing the common problems and removing
+it again.
 
 ## Prerequisites
 
-- Home Assistant 2026.12.0 or newer
-- Network connectivity to [external service/device]
+- Home Assistant 2026.12 or newer.
+- A zoozee Z70 connected to your Wi-Fi network. If it is not connected yet, it must have been set up with the zoozee
+  app before the service closed; this integration cannot connect a robot to Wi-Fi.
+- **A fixed IP address for the robot.** Reserve one for it in your router's DHCP settings. The integration connects
+  to the address you enter; if the robot gets a new one, you have to update it (see [Change the IP
+  address](#change-the-ip-address)).
+- Home Assistant able to reach the robot on TCP port 19883. If they are on different networks or VLANs, allow that
+  port between them.
+
+You do not need the zoozee app, a zoozee account or an MQTT broker of your own. The robot runs its own broker, and the
+integration connects to it directly. It does not use Home Assistant's MQTT integration.
 
 ## Installation
 
 ### Via the Marketplace (recommended)
 
-1. Go to **Settings** → **Marketplace**
-2. Add this repository as a custom repository: `https://github.com/zachowj/hass-zoozee-Z70`, category "Integration". The Marketplace asks you to connect a GitHub account for repositories outside its catalog.
-3. Open "zoozee Z70 robot vacuum" and click "Download"
+1. Go to **Settings** > **Marketplace**.
+2. Search for **zoozee Z70 robot vacuum** and open it.
+3. Select **Download**. The integration loads right away, without a restart.
 
-A restart is not needed for the first installation; updates and removal ask for one.
+### Manual installation
 
-An installation made through HACS earlier carries over to the Marketplace on its own.
+1. Download `zoozee.zip` from the [latest release](https://github.com/zachowj/hass-zoozee-Z70/releases).
+2. Unpack it into a new folder `custom_components/zoozee/` in your Home Assistant configuration directory.
+3. Restart Home Assistant.
 
-### Manual Installation
+## Add the robot
 
-1. Download `zoozee.zip` from the [latest release](https://github.com/zachowj/hass-zoozee-Z70/releases)
-2. Unpack it into a new folder `custom_components/zoozee/` in your Home Assistant configuration directory; its files are at the root of the archive
-3. Restart Home Assistant
+1. Go to **Settings** > **Devices & services**.
+2. Select **Add integration** and search for **zoozee Z70 robot vacuum**.
+3. Enter the robot's IP address as **Host**.
+4. Leave **Broker connection** as it is. Its defaults are the same on every Z70.
+5. Select **Submit**.
 
-## Initial Setup
+The integration connects, listens for the robot's device ID, then reads the robot's MAC address, which identifies the
+robot from then on. This takes a few seconds, and up to 30 seconds when the robot is quiet.
 
-After installation, add the integration:
+### If you are asked for the device ID
 
-1. Go to **Settings** → **Devices & Services**
-2. Click **+ Add Integration**
-3. Search for "zoozee Z70 robot vacuum"
-4. Follow the configuration steps:
+The robot names its device ID in every report it sends. When no report arrives within 30 seconds, the integration
+asks for the ID instead:
 
-### Step 1: Connection Information
+- Try again first: close the dialog and add the integration again.
+- Or enter the ID yourself. It is the UUID in the robot's MQTT topics, `device/<device ID>/app`. An MQTT client such
+  as MQTT Explorer, connected to the robot on port 19883 with the username and password from the **Broker
+  connection** section, shows it.
 
-Enter the required connection details:
+## What gets created
 
-- **Host/IP Address:** The hostname or IP address of your device/service
-- **API Key/Token:** Your authentication credentials (if applicable)
-- **Port:** Connection port (default: 8080)
+One device, **Zoozee Z70**, with these entities:
 
-Click **Submit** to test the connection.
+| Entity            | What it shows                                                               |
+| ----------------- | --------------------------------------------------------------------------- |
+| The vacuum        | Start, pause, stop, return to dock, locate, spot clean and fan speed        |
+| Map               | The robot's map, with rooms, the last trail, the dock and the robot         |
+| Battery           | Charge level                                                                |
+| Status            | What the robot is doing, in detail                                          |
+| Cleaning time     | Duration of the current or last clean                                       |
+| Cleaned area      | Area of the current or last clean                                           |
+| Charging          | Whether the battery is charging                                             |
+| Water tank        | Whether the water tank is fitted                                            |
+| IP address        | The robot's IP address (diagnostic, disabled by default)                    |
+| Wi-Fi network     | The network the robot is on (diagnostic, disabled by default)               |
+| Board temperature | The temperature of the robot's main board (diagnostic, disabled by default) |
 
-### Step 2: Configuration Options
+To turn on a disabled entity, open it from the device page, select the settings icon and turn on **Enabled**.
 
-Configure optional settings:
+Every entity and its values: [Configuration reference](CONFIGURATION.md).
 
-- **Name:** Friendly name for this integration instance
+## First steps
 
-Click **Submit** to complete setup.
+- Add the vacuum to a dashboard. The **Tile** card shows its state and buttons.
+- Add the **Map** entity with a **Picture entity** card.
+- Try the [examples](EXAMPLES.md).
 
-## What Gets Created
+## Change the IP address
 
-After successful setup, the integration creates:
+When the robot gets a new IP address:
 
-### Devices
+1. Go to **Settings** > **Devices & services** > **zoozee Z70 robot vacuum**.
+2. Open the three-dot menu of the entry and select **Reconfigure**.
+3. Enter the new address and select **Submit**.
 
-- **Device Name:** Main device representing your connected service/hardware
-  - Model information
-  - Software version
-  - Configuration URL (link to device web interface)
-
-### Entities
-
-The following entities are automatically created:
-
-#### Sensors
-
-- `sensor.<device_name>_<sensor_name>` - Descriptive sensor measurements
-- More sensors as applicable to your setup
-
-#### Binary Sensors
-
-- `binary_sensor.<device_name>_<sensor_name>` - On/off status indicators
-
-#### Switches
-
-- `switch.<device_name>_<switch_name>` - Controllable on/off switches
-
-#### Other Platforms
-
-Additional entities may be created depending on your device capabilities.
-
-## First Steps
-
-### Dashboard Cards
-
-Add entities to your dashboard:
-
-1. Go to your dashboard
-2. Click **Edit Dashboard** → **Add Card**
-3. Choose card type (e.g., "Entities", "Glance")
-4. Select entities from "zoozee Z70 robot vacuum"
-
-Example entities card:
-
-```yaml
-type: entities
-title: zoozee Z70 robot vacuum
-entities:
-  - sensor.device_name_sensor
-  - binary_sensor.device_name_connectivity
-  - switch.device_name_switch
-```
-
-### Automations
-
-Use the integration in automations:
-
-**Example - Trigger on sensor change:**
-
-```yaml
-automation:
-  - alias: "React to sensor value"
-    trigger:
-      - trigger: state
-        entity_id: sensor.device_name_sensor
-    action:
-      - action: notify.notify
-        data:
-          message: "Sensor changed to {{ trigger.to_state.state }}"
-```
-
-**Example - Control switch based on time:**
-
-```yaml
-automation:
-  - alias: "Turn on in morning"
-    trigger:
-      - trigger: time
-        at: "07:00:00"
-    action:
-      - action: switch.turn_on
-        target:
-          entity_id: switch.device_name_switch
-```
+If the address belongs to another robot, the change is refused, so one robot's history never moves to another.
 
 ## Troubleshooting
 
-### Connection Failed
+### "Unable to connect to the robot's MQTT broker"
 
-If setup fails with connection errors:
+- Check the IP address: the robot's address is in your router's list of connected devices.
+- Make sure the robot is on and connected to Wi-Fi.
+- Check that Home Assistant can reach port 19883 on the robot. Firewalls between networks or VLANs often block it.
 
-1. Verify the host/IP address is correct and reachable
-2. Check that the API key/token is valid
-3. Ensure no firewall is blocking the connection
-4. Check Home Assistant logs for detailed error messages
+### "The broker rejected the username or password"
 
-### Entities Not Updating
+The **Broker connection** fields were changed. Restore the defaults: port `19883`, username `Lambot`, password
+`lambot123`.
 
-If entities show "Unavailable" or don't update:
+### Entities are unavailable
 
-1. Check that the device/service is online
-2. Verify API credentials haven't expired
-3. Review logs: **Settings** → **System** → **Logs**
-4. Try reloading the integration
+The integration lost its connection to the robot, or the robot stopped answering for several minutes. It
+reconnects by itself and the entities come back when the robot answers again. If they stay unavailable:
 
-### Debug Logging
+- Check that the robot is on and in Wi-Fi range.
+- Check that its IP address has not changed. If it has, [change the IP address](#change-the-ip-address).
 
-Enable debug logging to troubleshoot issues:
+### The map is empty or out of date
 
-```yaml
-logger:
-  default: warning
-  logs:
-    custom_components.zoozee: debug
-```
+The robot sends its whole map when the integration starts and again after each clean; while it cleans, it sends the
+area around it. A robot that has never finished a clean has no map yet.
 
-Add this to `configuration.yaml`, restart, and reproduce the issue. Check logs for detailed information.
+### Commands do nothing
 
-## Next Steps
+Commands go out at once, but the robot reports its new state about 6 seconds later. If nothing changes after that,
+check the robot itself: the integration does not report errors such as a stuck brush or a lifted robot yet.
 
-- See [CONFIGURATION.md](./CONFIGURATION.md) for detailed configuration options
-- See [EXAMPLES.md](./EXAMPLES.md) for more automation examples
-- Report issues at [GitHub Issues](https://github.com/zachowj/hass-zoozee-Z70/issues)
+### Debug logging
+
+1. Go to **Settings** > **Devices & services** > **zoozee Z70 robot vacuum**.
+2. Select **Enable debug logging**.
+3. Reproduce the problem.
+4. Select **Disable debug logging**. Your browser downloads the log.
+
+### Diagnostics
+
+1. Go to **Settings** > **Devices & services** > **zoozee Z70 robot vacuum**.
+2. Open the three-dot menu of the entry and select **Download diagnostics**.
+
+The file leaves out the robot's address, device ID, MAC address, Wi-Fi network and the broker login. Maps and the
+trail are reduced to their size, because they show the layout of your home. Attach the file when you report a problem.
+
+## Remove the integration
+
+1. Go to **Settings** > **Devices & services** > **zoozee Z70 robot vacuum**.
+2. Open the three-dot menu of the entry and select **Delete**.
+
+This removes the device and its entities from Home Assistant. Nothing is changed on the robot, and it keeps its map.
+If you installed through the Marketplace, uninstall the integration there as well; if you installed manually, delete
+the `custom_components/zoozee/` folder and restart Home Assistant.
 
 ## Support
 
-For help and discussion:
-
-- [GitHub Discussions](https://github.com/zachowj/hass-zoozee-Z70/discussions)
-- [Home Assistant Community Forum](https://community.home-assistant.io/)
+- [Report a problem or ask a question](https://github.com/zachowj/hass-zoozee-Z70/issues)
+- [Configuration reference](CONFIGURATION.md)
+- [Examples](EXAMPLES.md)
