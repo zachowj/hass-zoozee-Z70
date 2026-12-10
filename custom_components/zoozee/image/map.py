@@ -1,4 +1,4 @@
-"""The map the robot has built, drawn with the rooms, its path, the dock and the robot."""
+"""The map the robot has built, drawn with the rooms, the virtual walls, its path, the dock and the robot."""
 
 from typing import TYPE_CHECKING
 
@@ -81,6 +81,7 @@ class ZoozeeMapImage(ImageEntity, ZoozeeEntity):
                 robot=None if pose is None else (pose.x, pose.y, pose.yaw),
                 dock=None if dock is None else (dock.x, dock.y),
                 labels=[(str(room.id), *room.center) for room in state.rooms or () if room.center is not None],
+                virtual_walls=state.virtual_walls,
             )
             self._png = await self.hass.async_add_executor_job(render_map, state.floor_map, state.room_map, markers)
         return self._png

@@ -1,4 +1,4 @@
-"""Draw the robot's map as a PNG: floor coloured by room, walls, the cleaning path, the dock and the robot."""
+"""Draw the robot's map as a PNG: floor coloured by room, walls, virtual walls, the cleaning path, the dock and the robot."""
 
 from collections.abc import Sequence
 from dataclasses import dataclass
@@ -38,6 +38,7 @@ _DOCK_COLOUR = (48, 164, 108, 255)
 _ROBOT_COLOUR = (229, 72, 77, 255)
 _OUTLINE_COLOUR = (255, 255, 255, 255)
 _LABEL_COLOUR = (60, 70, 80, 255)
+_VIRTUAL_WALL_COLOUR = (178, 34, 52, 255)
 
 
 def _signed(value: int) -> int:
@@ -56,7 +57,8 @@ class MapMarkers:
     What is drawn over the floor plan, in map metres.
 
     `track` is where the robot has been, with None where the trail breaks; `path` is the route it is about to take.
-    `labels` are texts drawn centered on a point, such as room numbers.
+    `labels` are texts drawn centered on a point, such as room numbers. `virtual_walls` are the lines the robot
+    will not cross, each from one end to the other.
     """
 
     track: Sequence[tuple[float, float] | None] = ()
@@ -64,6 +66,7 @@ class MapMarkers:
     robot: tuple[float, float, float] | None = None
     dock: tuple[float, float] | None = None
     labels: Sequence[tuple[str, float, float]] = ()
+    virtual_walls: Sequence[tuple[tuple[float, float], tuple[float, float]]] = ()
 
 
 def _aligned(floor: MapLayer, rooms: MapLayer) -> bool:
@@ -128,6 +131,8 @@ def render_map(floor: MapLayer, rooms: MapLayer | None, markers: MapMarkers) -> 
         draw.line([to_pixel(x, y) for x, y in segment], fill=_TRACK_COLOUR, width=max(2, scale // 2), joint="curve")
     if len(markers.path) > 1:
         draw.line([to_pixel(x, y) for x, y in markers.path], fill=_ROUTE_COLOUR, width=max(1, scale // 3))
+    for start, end in markers.virtual_walls:
+        draw.line((to_pixel(*start), to_pixel(*end)), fill=_VIRTUAL_WALL_COLOUR, width=max(5, scale * 2))
     font = ImageFont.load_default(size=max(18, scale * 9))
     for text, x, y in markers.labels:
         draw.text(

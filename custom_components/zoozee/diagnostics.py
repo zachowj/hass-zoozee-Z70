@@ -40,8 +40,8 @@ async def async_get_config_entry_diagnostics(
 
     Returns:
         The redacted entry, the connection status and everything the robot has reported. Reports the integration does
-        not read yet are listed by their code, with map data and network details redacted. Maps, the trail and the route
-        are summarised, never included: they are the layout of the user's home.
+        not read yet are listed by their code, with map data and network details redacted. Maps, the trail, the route
+        and the virtual walls are summarised, never included: they are the layout of the user's home.
 
     """
     coordinator = entry.runtime_data.coordinator
@@ -51,6 +51,7 @@ async def async_get_config_entry_diagnostics(
     state["room_map"] = _describe_map(coordinator.state.room_map)
     state["path"] = f"{len(coordinator.state.path)} points"
     state["track"] = f"{len(coordinator.state.track)} points"
+    state["virtual_walls"] = f"{len(coordinator.state.virtual_walls)} walls"
     for key in ("do_not_disturb_start", "do_not_disturb_end"):
         state[key] = value.isoformat() if (value := state[key]) is not None else None
 

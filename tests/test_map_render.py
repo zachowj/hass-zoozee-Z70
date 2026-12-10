@@ -71,3 +71,12 @@ def test_render_labels() -> None:
     plain = _draw(None, MapMarkers())
     labelled = _draw(None, MapMarkers(labels=[("1", -1.0, 0.0), ("2", 0.5, 0.0)]))
     assert plain.tobytes() != labelled.tobytes()
+
+
+def test_render_virtual_walls() -> None:
+    """Virtual walls are drawn as lines in their own colour."""
+    wall = (178, 34, 52, 255)
+    plain = _draw(None, MapMarkers())
+    walled = _draw(None, MapMarkers(virtual_walls=[((-1.5, 0.0), (0.0, 0.0))]))
+    assert wall not in plain.get_flattened_data()
+    assert wall in walled.get_flattened_data()
