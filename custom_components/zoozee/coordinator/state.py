@@ -3,7 +3,9 @@
 from dataclasses import dataclass, field, fields
 from typing import Any
 
-from custom_components.zoozee.api.protocol import AppReport, FanSpeed, Message, RobotStatus
+from custom_components.zoozee.api.map_decoder import MapDecodeError, MapLayer, parse_map
+from custom_components.zoozee.api.protocol import TRACK_BREAK, AppReport, FanSpeed, Message, RobotStatus
+from custom_components.zoozee.const import LOGGER
 
 
 def _int(value: Any) -> int | None:
@@ -36,6 +38,34 @@ def _pose(value: Any) -> Pose | None:
     return Pose(x=x, y=y, yaw=yaw or 0.0)
 
 
+def _map(value: Any) -> MapLayer | None:
+    try:
+        return parse_map(value)
+    except MapDecodeError as error:
+        LOGGER.debug("Ignoring a map the robot sent: %s", error)
+        return None
+
+
+def _point(value: Any) -> tuple[float, float] | None:
+    if not isinstance(value, list) or len(value) < 2:
+        return None
+    x, y = _float(value[0]), _float(value[1])
+    if x is None or y is None or x >= TRACK_BREAK or y >= TRACK_BREAK:
+        return None
+    return (x, y)
+
+
+def _path(value: Any) -> tuple[tuple[float, float], ...] | None:
+    if not isinstance(value, dict) or not isinstance(points := value.get("pt"), list):
+        return None
+    return tuple(point for item in points if (point := _point(item)) is not None)
+
+
+_NOT_COMPARED = frozenset({"dock_pose", "extra", "floor_map", "path", "pose", "room_map", "track", "track_run"})
+
+TrackPoint = tuple[float, float] | None
+
+
 @dataclass(slots=True)
 class ZoozeeState:
     """
@@ -59,6 +89,12 @@ class ZoozeeState:
     ssid: str | None = None
     pose: Pose | None = None
     dock_pose: Pose | None = None
+    floor_map: MapLayer | None = None
+    room_map: MapLayer | None = None
+    path: tuple[tuple[float, float], ...] = ()
+    track: tuple[TrackPoint, ...] = ()
+    track_run: int | None = None
+    map_revision: int = 0
     extra: dict[int, Any] = field(default_factory=dict)
 
     def apply(self, message: Message) -> bool:
@@ -67,7 +103,8 @@ class ZoozeeState:
 
         Returns:
             Whether a value entities read has changed. Pose updates arrive several times a second while the robot
-            moves, so they are stored without counting as a change.
+            moves, so they are stored without counting as a change. A changed map or path counts through
+            `map_revision`.
 
         """
         before = self._snapshot()
@@ -101,10 +138,48 @@ class ZoozeeState:
                 self.pose = _pose(p) or self.pose
             case AppReport.DOCK_POSE:
                 self.dock_pose = _pose(p) or self.dock_pose
+            case AppReport.ENTIRE_EXPLORE_MAP:
+                self._set_maps(floor_map=_map(p))
+            case AppReport.EXPLORE_MAP:
+                if self.floor_map is not None and (tile := _map(p)) is not None:
+                    self._set_maps(floor_map=self.floor_map.patch(tile))
+            case AppReport.DYEING_MAP if isinstance(p, dict) and p.get("command") == "require":
+                self._set_maps(room_map=_map(p.get("data")))
+            case AppReport.ROBOTRACK if isinstance(p, dict):
+                self._extend_track(p)
+            case AppReport.CURRENT_ACTION:
+                if (path := _path(p)) is not None and path != self.path:
+                    self.path = path
+                    self.map_revision += 1
             case _:
                 self.extra[message.code] = p
                 return False
         return self._snapshot() != before
 
+    def _extend_track(self, payload: dict[str, Any]) -> None:
+        """
+        Add the trail points the robot sent, starting at index `i` of run `s`.
+
+        A break in the trail is a None entry, so indexes keep counting the robot's own entries. Points that do not
+        continue the trail held are dropped; when a new run starts, the trail empties so the next request starts at 0.
+        """
+        start, run, points = _int(payload.get("i")), _int(payload.get("s")), payload.get("d")
+        if start is None:
+            return
+        track = self.track if run == self.track_run else ()
+        new = tuple(_point(item) for item in points) if isinstance(points, list) else ()
+        track = track[:start] + new if start <= len(track) else track
+        if track != self.track or run != self.track_run:
+            self.track, self.track_run = track, run
+            self.map_revision += 1
+
+    def _set_maps(self, *, floor_map: MapLayer | None = None, room_map: MapLayer | None = None) -> None:
+        if floor_map is not None and floor_map != self.floor_map:
+            self.floor_map = floor_map
+            self.map_revision += 1
+        if room_map is not None and room_map != self.room_map:
+            self.room_map = room_map
+            self.map_revision += 1
+
     def _snapshot(self) -> tuple[Any, ...]:
-        return tuple(getattr(self, f.name) for f in fields(self) if f.name not in {"pose", "dock_pose", "extra"})
+        return tuple(getattr(self, f.name) for f in fields(self) if f.name not in _NOT_COMPARED)

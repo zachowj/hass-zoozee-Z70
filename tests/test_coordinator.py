@@ -44,7 +44,7 @@ async def test_poll_sends_refresh(
     await _tick(hass, freezer, IDLE_INTERVAL)
     mock_api.sent.clear()
     await _tick(hass, freezer, ACTIVE_INTERVAL)
-    assert mock_api.sent == [(42, {"e_map": False, "s_map": False})]
+    assert mock_api.sent == [(42, {"e_map": False, "s_map": False}), (53, 0)]
 
 
 @pytest.mark.usefixtures("init_integration")

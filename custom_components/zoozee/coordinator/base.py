@@ -7,9 +7,11 @@ from typing import TYPE_CHECKING, Any
 from custom_components.zoozee.api import ZoozeeApiClientAuthenticationError, ZoozeeApiClientError, ZoozeeClient
 from custom_components.zoozee.api.protocol import (
     CLEANING_STATUSES,
+    MAP_REFRESH_PAYLOAD,
     PAUSED_STATUSES,
     REFRESH_PAYLOAD,
     RETURNING_STATUSES,
+    ROOM_MAP_PAYLOAD,
     AppReport,
     Message,
     RobotCommand,
@@ -75,6 +77,13 @@ class ZoozeeDataUpdateCoordinator(DataUpdateCoordinator[ZoozeeState]):
             raise UpdateFailedUnreachable(translation_domain=DOMAIN, translation_key="cannot_connect") from error
         for command in (RobotCommand.FIRMWARE_INFO, RobotCommand.NETWORK_INFO, RobotCommand.GET_FAN_SPEED):
             await self.client.async_send(command)
+        await self._async_request_maps()
+
+    async def _async_request_maps(self) -> None:
+        """Ask for the whole floor plan, the room map and the trail of the last clean; none of them arrive unasked."""
+        await self.client.async_send(RobotCommand.REFRESH, MAP_REFRESH_PAYLOAD)
+        await self.client.async_send(RobotCommand.DYEING_MAP, ROOM_MAP_PAYLOAD)
+        await self.client.async_send(RobotCommand.ROBO_TRACK, 0)
 
     async def _async_run_client(self) -> None:
         """Run the client's connection loop until the entry unloads."""
@@ -112,6 +121,8 @@ class ZoozeeDataUpdateCoordinator(DataUpdateCoordinator[ZoozeeState]):
                 )
             else:
                 await self.client.async_send(RobotCommand.REFRESH, REFRESH_PAYLOAD)
+                if self.state.status in _ACTIVE_STATUSES:
+                    await self.client.async_send(RobotCommand.ROBO_TRACK, len(self.state.track))
         except ZoozeeApiClientError as error:
             raise UpdateFailedUnreachable(translation_domain=DOMAIN, translation_key="no_reply") from error
 
@@ -143,8 +154,18 @@ class ZoozeeDataUpdateCoordinator(DataUpdateCoordinator[ZoozeeState]):
     @callback
     def _handle_message(self, message: Message) -> None:
         self._last_message = time.monotonic()
-        if self.state.apply(message) and self.data is not None:
+        was_active = self.state.status in _ACTIVE_STATUSES
+        changed = self.state.apply(message)
+        if was_active and self.state.status is not None and self.state.status not in _ACTIVE_STATUSES:
+            self.config_entry.async_create_task(self.hass, self._async_request_maps_quietly())
+        if changed and self.data is not None:
             self.async_set_updated_data(self.state)
+
+    async def _async_request_maps_quietly(self) -> None:
+        try:
+            await self._async_request_maps()
+        except ZoozeeApiClientError as error:
+            LOGGER.debug("Could not ask for the map after cleaning: %s", error)
 
     @callback
     def _handle_connection(self, connected: bool) -> None:

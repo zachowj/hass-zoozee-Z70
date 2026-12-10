@@ -131,6 +131,16 @@
         "name": "Water tank"
       }
     },
+    "image": {
+      "map": {
+        "name": "Map",
+        "state_attributes": {
+          "access_token": {
+            "name": "Access token"
+          }
+        }
+      }
+    },
     "vacuum": {
       "vacuum": {
         "state_attributes": {

@@ -1,5 +1,6 @@
 """Shared fixtures for the zoozee tests."""
 
+import base64
 from collections.abc import Callable, Generator
 import json
 import logging
@@ -34,6 +35,90 @@ ENTRY_DATA = {
 }
 
 
+MAP_WIDTH = 60
+MAP_HEIGHT = 40
+MAP_ORIGIN = (-2.0, -1.0)
+MAP_RESOLUTION = 0.05
+FREE = 127
+WALL = 129
+
+
+def encode_rle(cells: bytes, escape: int = 0x81, alternate: int = 0x7F) -> bytes:
+    """
+    Encode cells the way the robot does, without ever swapping the escape bytes.
+
+    Returns:
+        The `RLE` header and body.
+
+    """
+    body = bytearray()
+    i = 0
+    while i < len(cells):
+        value = cells[i]
+        run = 1
+        while i + run < len(cells) and cells[i + run] == value and run < 255:
+            run += 1
+        if run >= 3 or value == escape:
+            body += bytes((escape, run, value))
+        else:
+            body += bytes((value,)) * run
+        i += run
+    return b"RLE" + bytes((escape, alternate)) + len(cells).to_bytes(4, "little") + bytes(body)
+
+
+def map_payload(
+    cells: bytes,
+    width: int = MAP_WIDTH,
+    height: int = MAP_HEIGHT,
+    origin: tuple[float, float] = MAP_ORIGIN,
+) -> dict[str, Any]:
+    """
+    Wrap cells in the payload the robot sends for a map.
+
+    Returns:
+        A map payload.
+
+    """
+    return {
+        "dimension_x": width,
+        "dimension_y": height,
+        "real_x": origin[0],
+        "real_y": origin[1],
+        "resolution": MAP_RESOLUTION,
+        "type": 0,
+        "map_data": base64.b64encode(encode_rle(cells)).decode(),
+    }
+
+
+def floor_cells() -> bytes:
+    """
+    Build a small floor plan: a walled rectangle with unknown space around it.
+
+    Returns:
+        The cells, row by row from the south-west corner.
+
+    """
+    cells = bytearray(MAP_WIDTH * MAP_HEIGHT)
+    for row in range(5, 35):
+        for col in range(5, 55):
+            edge = row in {5, 34} or col in {5, 54}
+            cells[row * MAP_WIDTH + col] = WALL if edge else FREE
+    return bytes(cells)
+
+
+def room_cells() -> bytes:
+    """
+    Split the floor plan into room 1 (west) and room 2 (east).
+
+    Returns:
+        The room map cells.
+
+    """
+    return bytes(
+        (1 if index % MAP_WIDTH < 30 else 2) if cell == FREE else 0 for index, cell in enumerate(floor_cells())
+    )
+
+
 def load_reports() -> list[Message]:
     """
     Load the reports captured from a real Z70.
@@ -59,6 +144,10 @@ class FakeZoozeeClient:
         self.connected = True
         self.reports = load_reports()
         self.sent: list[tuple[int, Any]] = []
+        self.map_reports = [Message(code=17, payload=map_payload(floor_cells()))]
+        self.room_reports = [
+            Message(code=66, payload={"command": "require", "id": "ha", "data": map_payload(room_cells())})
+        ]
         self.fail_requests = False
         self._message_listeners: list[Callable[[Message], None]] = []
         self._connection_listeners: list[Callable[[bool], None]] = []
@@ -88,13 +177,19 @@ class FakeZoozeeClient:
             raise ZoozeeApiClientCommunicationError(msg)
 
     async def async_send(self, code: int, payload: Any = None) -> None:
-        """Record the command; a refresh makes the fake robot report everything."""
+        """Record the command; a refresh makes the fake robot report everything, and maps when asked for."""
         if not self.connected:
             msg = "not connected"
             raise ZoozeeApiClientCommunicationError(msg)
         self.sent.append((code, payload))
         if code == RobotCommand.REFRESH:
             for report in self.reports:
+                self.push(report)
+            if isinstance(payload, dict) and payload.get("e_map"):
+                for report in self.map_reports:
+                    self.push(report)
+        if code == RobotCommand.DYEING_MAP:
+            for report in self.room_reports:
                 self.push(report)
 
     async def async_request(self, code: int, payload: Any = None, *, reply: int, timeout: float = 10) -> Message:

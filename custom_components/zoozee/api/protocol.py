@@ -267,3 +267,6 @@ def point(x: float, y: float) -> dict[str, float]:
 
 
 REFRESH_PAYLOAD: dict[str, bool] = {"e_map": False, "s_map": False}
+MAP_REFRESH_PAYLOAD: dict[str, bool] = {"e_map": True, "s_map": False}
+ROOM_MAP_PAYLOAD: dict[str, str] = {"id": "ha", "command": "require"}
+TRACK_BREAK = 88888888.0

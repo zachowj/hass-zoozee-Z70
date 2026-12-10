@@ -38,6 +38,11 @@
           "off": "mdi:water-off"
         }
       }
+    },
+    "image": {
+      "map": {
+        "default": "mdi:floor-plan"
+      }
     }
   },
   "services": {
