@@ -1,7 +1,7 @@
 {
-  "name": "Integration blueprint",
+  "name": "zoozee Z70 robot vacuum",
   "zip_release": true,
-  "filename": "ha_integration_domain.zip",
+  "filename": "zoozee.zip",
   "hide_default_branch": true,
   "homeassistant": "2026.12.0"
 }

@@ -1,0 +1,17 @@
+{
+  "domain": "zoozee",
+  "name": "zoozee Z70 robot vacuum",
+  "categories": [
+    "appliances_cleaning"
+  ],
+  "codeowners": [
+    "@zachowj"
+  ],
+  "config_flow": true,
+  "documentation": "https://github.com/zachowj/hass-zoozee-Z70",
+  "integration_type": "hub",
+  "iot_class": "cloud_polling",
+  "issue_tracker": "https://github.com/zachowj/hass-zoozee-Z70/issues",
+  "requirements": [],
+  "version": "0.1.0"
+}

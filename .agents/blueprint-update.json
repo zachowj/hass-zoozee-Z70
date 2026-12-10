@@ -1,0 +1,11 @@
+{
+  "identity": {
+    "domain": "zoozee",
+    "title": "zoozee Z70 robot vacuum",
+    "prefix": "Zoozee",
+    "owner": "zachowj",
+    "repository": "hass-zoozee-Z70",
+    "author": "Jason"
+  },
+  "skipped": ["readme-seals"]
+}
