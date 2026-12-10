@@ -38,6 +38,7 @@ Other zoozee or Lambot models may speak the same protocol, but only the Z70 has 
 - **Spot clean** where the robot is standing, or **drive it to a point** on its map with the `zoozee.go_to` action.
 - **See the map** the robot has built, with its rooms in different colors, the trail of the last clean, the dock and
   where the robot is now. The map updates while the robot cleans.
+- **Change its settings**: child lock, do not disturb with its start and end times, carpet boost and voice volume.
 - **Follow what it is doing**: battery level, a detailed status (29 states, such as cleaning, returning to dock and charging),
   the time and area of the current clean, whether it is charging and whether the water tank is fitted.
 
@@ -51,6 +52,9 @@ The robot tells Home Assistant about most changes as they happen, so states upda
 | `image`         | Map                                                                                                                             |
 | `sensor`        | Battery, Status, Cleaning time, Cleaned area; IP address, Wi-Fi network and board temperature (diagnostic, disabled by default) |
 | `binary_sensor` | Charging, Water tank                                                                                                            |
+| `switch`        | Child lock, Do not disturb, Carpet boost                                                                                        |
+| `number`        | Volume                                                                                                                          |
+| `time`          | Do not disturb start, Do not disturb end                                                                                        |
 
 The full list, with what each value means: [Configuration reference](docs/user/CONFIGURATION.md).
 
@@ -108,8 +112,7 @@ That is all most people need. Every setting, and what to do when the device ID i
 
 - **No room cleaning yet.** The map shows the robot's rooms, but starting a clean of selected rooms is not supported
   yet.
-- **Settings the app could change are not available**: child lock, do not disturb, voice volume and mop mode. Their
-  commands have not been worked out yet.
+- **Mop mode cannot be changed yet.** Its command has not been worked out.
 - **No error reports yet.** When the robot gets stuck or a brush jams, Home Assistant does not show it.
 - **Virtual walls and no-go zones** are not drawn on the map.
 - **The robot's map coordinates** are needed for `zoozee.go_to`; there is no point-and-click picker.

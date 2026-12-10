@@ -1,8 +1,21 @@
 """Decoding the robot's messages and folding them into state."""
 
+from datetime import time
+
 import pytest
 
-from custom_components.zoozee.api.protocol import FanSpeed, Message, RobotStatus, decode, device_id_from_topic, encode
+from custom_components.zoozee.api.protocol import (
+    FanSpeed,
+    Message,
+    RobotStatus,
+    carpet_boost,
+    decode,
+    device_id_from_topic,
+    do_not_disturb,
+    encode,
+    parse_clock,
+    volume,
+)
 from custom_components.zoozee.coordinator import Pose, ZoozeeState
 
 from .conftest import load_reports  # noqa: TID251 - The fake robot and captured constants are shared from conftest.
@@ -61,7 +74,10 @@ def test_state_from_captured_reports() -> None:
     assert state.firmware == "4.0.0_1867_dev-sdp_vre-20220215"
     assert state.mac == "20:4E:F6:00:00:01"
     assert state.pose == Pose(x=-1.387365102767944, y=-0.1106646358966827, yaw=-0.07316287606954575)
-    assert state.extra == {26: False}
+    assert state.child_lock is False
+    assert state.volume == 53
+    assert state.carpet_boost is True
+    assert state.extra == {}
 
 
 def test_apply_reports_changes_only() -> None:
@@ -84,3 +100,17 @@ def test_apply_ignores_unexpected_payloads(message: Message) -> None:
     assert state.status is RobotStatus.IDLE
     assert state.fan_speed is FanSpeed.QUIET
     assert state.pose is None
+
+
+def test_setting_payloads() -> None:
+    """Settings are built in the shapes the app sends, and times read back from the robot's `HH:MM`."""
+    assert do_not_disturb(enable=True, start=time(22, 0), end=time(7, 5)) == {
+        "enable": True,
+        "s": "22:00",
+        "e": "07:05",
+    }
+    assert volume(53) == {"sound_volume_percent": 53}
+    assert carpet_boost(enable=False) == {"id": "ha", "value": False}
+    assert parse_clock("07:05") == time(7, 5)
+    assert parse_clock("25:00") is None
+    assert parse_clock(None) is None

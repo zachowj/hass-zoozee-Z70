@@ -158,6 +158,30 @@
           }
         }
       }
+    },
+    "number": {
+      "volume": {
+        "name": "Volume"
+      }
+    },
+    "switch": {
+      "child_lock": {
+        "name": "Child lock"
+      },
+      "do_not_disturb": {
+        "name": "Do not disturb"
+      },
+      "carpet_boost": {
+        "name": "Carpet boost"
+      }
+    },
+    "time": {
+      "do_not_disturb_start": {
+        "name": "Do not disturb start"
+      },
+      "do_not_disturb_end": {
+        "name": "Do not disturb end"
+      }
     }
   },
   "exceptions": {
@@ -181,6 +205,9 @@
     },
     "invalid_command": {
       "message": "{command} is not a command number."
+    },
+    "setting_not_loaded": {
+      "message": "The robot has not reported its do-not-disturb setting yet. Try again in a moment."
     }
   },
   "services": {

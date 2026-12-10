@@ -6,6 +6,7 @@ Every message is JSON `{"f": <code>, "p": <payload>}`. Commands go to `device/<i
 """
 
 from dataclasses import dataclass
+from datetime import datetime, time
 from enum import IntEnum
 import json
 from typing import Any
@@ -13,6 +14,7 @@ from typing import Any
 DEFAULT_PORT = 19883
 DEFAULT_USERNAME = "Lambot"
 DEFAULT_PASSWORD = "lambot123"  # betterleaks:allow - Fixed by the firmware, the same on every robot.
+REQUEST_ID = "ha"
 
 TOPIC_PREFIX = "device"
 APP_TOPIC_SUFFIX = "app"
@@ -79,6 +81,7 @@ class RobotCommand(IntEnum):
     SET_DO_NOT_DISTURB = 63
     GET_SWEEP_REGION = 64
     LOAD_MAP = 72
+    SMART_PRESSURIZATION = 83
     VOICE_VOLUME = 86
     DYEING_MAP = 88
     MOP_MODE = 101
@@ -255,6 +258,55 @@ def encode(code: int, payload: Any = None) -> str:
     return json.dumps(body, separators=(",", ":"))
 
 
+def do_not_disturb(*, enable: bool, start: time, end: time) -> dict[str, Any]:
+    """
+    Build the payload of SET_DO_NOT_DISTURB; the robot takes all three fields at once.
+
+    Returns:
+        The payload, with times as `HH:MM`.
+
+    """
+    return {"enable": enable, "s": start.strftime("%H:%M"), "e": end.strftime("%H:%M")}
+
+
+def parse_clock(value: Any) -> time | None:
+    """
+    Read an `HH:MM` time the robot reports.
+
+    Returns:
+        The time, or None when the value is not one.
+
+    """
+    if not isinstance(value, str):
+        return None
+    try:
+        return datetime.strptime(value, "%H:%M").time()
+    except ValueError:
+        return None
+
+
+def volume(percent: int) -> dict[str, int]:
+    """
+    Build the payload of VOICE_VOLUME that sets the volume; without a payload the command reads it.
+
+    Returns:
+        The payload.
+
+    """
+    return {"sound_volume_percent": percent}
+
+
+def carpet_boost(*, enable: bool) -> dict[str, Any]:
+    """
+    Build the payload of SMART_PRESSURIZATION that turns carpet boost on or off.
+
+    Returns:
+        The payload; `id` is a request ID the robot echoes back.
+
+    """
+    return {"id": REQUEST_ID, "value": enable}
+
+
 def point(x: float, y: float) -> dict[str, float]:
     """
     Build the coordinate payload of SWEEP_SPOT and MOVE_TO.
@@ -268,5 +320,6 @@ def point(x: float, y: float) -> dict[str, float]:
 
 REFRESH_PAYLOAD: dict[str, bool] = {"e_map": False, "s_map": False}
 MAP_REFRESH_PAYLOAD: dict[str, bool] = {"e_map": True, "s_map": False}
-ROOM_MAP_PAYLOAD: dict[str, str] = {"id": "ha", "command": "require"}
+ROOM_MAP_PAYLOAD: dict[str, str] = {"id": REQUEST_ID, "command": "require"}
 TRACK_BREAK = 88888888.0
+CARPET_BOOST_READ: dict[str, str] = {"id": ""}

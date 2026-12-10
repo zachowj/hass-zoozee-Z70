@@ -51,6 +51,8 @@ async def async_get_config_entry_diagnostics(
     state["room_map"] = _describe_map(coordinator.state.room_map)
     state["path"] = f"{len(coordinator.state.path)} points"
     state["track"] = f"{len(coordinator.state.track)} points"
+    for key in ("do_not_disturb_start", "do_not_disturb_end"):
+        state[key] = value.isoformat() if (value := state[key]) is not None else None
 
     return {
         "entry": {

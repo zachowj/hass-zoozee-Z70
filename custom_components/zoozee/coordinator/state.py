@@ -1,10 +1,11 @@
 """The robot's state as entities read it, assembled from the reports it sends."""
 
 from dataclasses import dataclass, field, fields
+from datetime import time
 from typing import Any
 
 from custom_components.zoozee.api.map_decoder import MapDecodeError, MapLayer, parse_map
-from custom_components.zoozee.api.protocol import TRACK_BREAK, AppReport, FanSpeed, Message, RobotStatus
+from custom_components.zoozee.api.protocol import TRACK_BREAK, AppReport, FanSpeed, Message, RobotStatus, parse_clock
 from custom_components.zoozee.const import LOGGER
 
 
@@ -83,6 +84,12 @@ class ZoozeeState:
     sweep_area: float | None = None
     fan_speed: FanSpeed | None = None
     water_box: bool | None = None
+    child_lock: bool | None = None
+    do_not_disturb: bool | None = None
+    do_not_disturb_start: time | None = None
+    do_not_disturb_end: time | None = None
+    volume: int | None = None
+    carpet_boost: bool | None = None
     firmware: str | None = None
     ip_address: str | None = None
     mac: str | None = None
@@ -151,10 +158,34 @@ class ZoozeeState:
                 if (path := _path(p)) is not None and path != self.path:
                     self.path = path
                     self.map_revision += 1
-            case _:
+            case _ if not self._apply_setting(message.code, p):
                 self.extra[message.code] = p
                 return False
         return self._snapshot() != before
+
+    def _apply_setting(self, code: int, p: Any) -> bool:
+        """
+        Fold in a report of one of the robot's settings.
+
+        Returns:
+            Whether the report was a setting.
+
+        """
+        match code:
+            case AppReport.CHILD_SAFETY_LOCK:
+                self.child_lock = _bool(p)
+            case AppReport.SILENCE_MODE if isinstance(p, dict):
+                self.do_not_disturb = _bool(p.get("enable"))
+                self.do_not_disturb_start = parse_clock(p.get("s"))
+                self.do_not_disturb_end = parse_clock(p.get("e"))
+            case AppReport.VOICE_VOLUME if isinstance(p, dict):
+                self.volume = _int(p.get("sound_volume_percent"))
+            case AppReport.SMART_PRESSURIZATION if isinstance(p, dict):
+                if p.get("result") is not False and (value := _bool(p.get("value"))) is not None:
+                    self.carpet_boost = value
+            case _:
+                return False
+        return True
 
     def _extend_track(self, payload: dict[str, Any]) -> None:
         """

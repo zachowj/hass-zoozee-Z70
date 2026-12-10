@@ -89,6 +89,23 @@ when a clean of that kind runs.
 | Charging      | The battery is charging.  |
 | Water tank    | The water tank is fitted. |
 
+### Settings
+
+These change settings on the robot, the same ones the zoozee app changes. They show what the robot reports, so a
+change made in the app shows up here too.
+
+| Entity               | Type   | Description                                        |
+| -------------------- | ------ | -------------------------------------------------- |
+| Child lock           | Switch | Locks the buttons on the robot.                    |
+| Do not disturb       | Switch | Turns the robot's do-not-disturb period on or off. |
+| Do not disturb start | Time   | When the do-not-disturb period starts.             |
+| Do not disturb end   | Time   | When the do-not-disturb period ends.               |
+| Carpet boost         | Switch | Raises suction when the robot is on carpet.        |
+| Volume               | Number | The robot's voice volume, 0 to 100%.               |
+
+Changing one end of the do-not-disturb period keeps the other end and whether the period is on. Until the robot has
+reported its do-not-disturb setting, changing it is refused, so the robot's own times are never overwritten.
+
 ## Actions
 
 ### `zoozee.go_to`

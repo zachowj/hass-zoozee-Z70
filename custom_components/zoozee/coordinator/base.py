@@ -6,6 +6,7 @@ from typing import TYPE_CHECKING, Any
 
 from custom_components.zoozee.api import ZoozeeApiClientAuthenticationError, ZoozeeApiClientError, ZoozeeClient
 from custom_components.zoozee.api.protocol import (
+    CARPET_BOOST_READ,
     CLEANING_STATUSES,
     MAP_REFRESH_PAYLOAD,
     PAUSED_STATUSES,
@@ -75,8 +76,16 @@ class ZoozeeDataUpdateCoordinator(DataUpdateCoordinator[ZoozeeState]):
             await self.client.async_wait_connected()
         except ZoozeeApiClientError as error:
             raise UpdateFailedUnreachable(translation_domain=DOMAIN, translation_key="cannot_connect") from error
-        for command in (RobotCommand.FIRMWARE_INFO, RobotCommand.NETWORK_INFO, RobotCommand.GET_FAN_SPEED):
+        for command in (
+            RobotCommand.FIRMWARE_INFO,
+            RobotCommand.NETWORK_INFO,
+            RobotCommand.GET_FAN_SPEED,
+            RobotCommand.GET_CHILD_LOCK,
+            RobotCommand.GET_DO_NOT_DISTURB,
+            RobotCommand.VOICE_VOLUME,
+        ):
             await self.client.async_send(command)
+        await self.client.async_send(RobotCommand.SMART_PRESSURIZATION, CARPET_BOOST_READ)
         await self._async_request_maps()
 
     async def _async_request_maps(self) -> None:

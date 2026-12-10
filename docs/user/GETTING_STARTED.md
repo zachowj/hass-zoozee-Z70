@@ -56,19 +56,24 @@ asks for the ID instead:
 
 One device, **Zoozee Z70**, with these entities:
 
-| Entity            | What it shows                                                               |
-| ----------------- | --------------------------------------------------------------------------- |
-| The vacuum        | Start, pause, stop, return to dock, locate, spot clean and fan speed        |
-| Map               | The robot's map, with rooms, the last trail, the dock and the robot         |
-| Battery           | Charge level                                                                |
-| Status            | What the robot is doing, in detail                                          |
-| Cleaning time     | Duration of the current or last clean                                       |
-| Cleaned area      | Area of the current or last clean                                           |
-| Charging          | Whether the battery is charging                                             |
-| Water tank        | Whether the water tank is fitted                                            |
-| IP address        | The robot's IP address (diagnostic, disabled by default)                    |
-| Wi-Fi network     | The network the robot is on (diagnostic, disabled by default)               |
-| Board temperature | The temperature of the robot's main board (diagnostic, disabled by default) |
+| Entity                                   | What it shows                                                               |
+| ---------------------------------------- | --------------------------------------------------------------------------- |
+| The vacuum                               | Start, pause, stop, return to dock, locate, spot clean and fan speed        |
+| Map                                      | The robot's map, with rooms, the last trail, the dock and the robot         |
+| Battery                                  | Charge level                                                                |
+| Status                                   | What the robot is doing, in detail                                          |
+| Cleaning time                            | Duration of the current or last clean                                       |
+| Cleaned area                             | Area of the current or last clean                                           |
+| Charging                                 | Whether the battery is charging                                             |
+| Water tank                               | Whether the water tank is fitted                                            |
+| Child lock                               | Locks the buttons on the robot                                              |
+| Do not disturb                           | Turns the robot's do-not-disturb period on or off                           |
+| Do not disturb start, Do not disturb end | When the do-not-disturb period starts and ends                              |
+| Carpet boost                             | Raises suction on carpet                                                    |
+| Volume                                   | The robot's voice volume                                                    |
+| IP address                               | The robot's IP address (diagnostic, disabled by default)                    |
+| Wi-Fi network                            | The network the robot is on (diagnostic, disabled by default)               |
+| Board temperature                        | The temperature of the robot's main board (diagnostic, disabled by default) |
 
 To turn on a disabled entity, open it from the device page, select the settings icon and turn on **Enabled**.
 
