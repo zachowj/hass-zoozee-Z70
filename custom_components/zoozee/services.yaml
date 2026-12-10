@@ -2,15 +2,33 @@
 # The names and descriptions here are only the fallback shown when a translation is
 # missing; users see services.<action>.* from translations/en.json.
 
-refresh_data:
-  name: Refresh data
-  description: Fetch the current device state immediately instead of waiting for the next poll.
+go_to:
+  name: Go to
+  description: Drive the robot to a point on its map.
+  target:
+    entity:
+      integration: zoozee
+      domain: vacuum
   fields:
-    config_entry_id:
-      name: Integration entry
-      description: The configuration entry to refresh.
+    x:
+      name: X
+      description: The point's x coordinate on the robot's map, in metres.
       required: true
-      example: 01JG3T2Q6Z9K4V8P0N5R7X2M1A
+      example: 2.33
       selector:
-        config_entry:
-          integration: zoozee
+        number:
+          min: -100
+          max: 100
+          step: 0.01
+          mode: box
+    y:
+      name: Y
+      description: The point's y coordinate on the robot's map, in metres.
+      required: true
+      example: 3.66
+      selector:
+        number:
+          min: -100
+          max: 100
+          step: 0.01
+          mode: box

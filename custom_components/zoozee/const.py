@@ -5,7 +5,7 @@ from logging import Logger, getLogger
 LOGGER: Logger = getLogger(__package__)
 
 DOMAIN = "zoozee"
-ATTRIBUTION = "Data provided by http://jsonplaceholder.typicode.com/"
+MANUFACTURER = "Zoozee"
+MODEL = "Z70"
 
-CONF_FILTER_REPLACEMENT_THRESHOLD = "filter_replacement_threshold"
-DEFAULT_FILTER_REPLACEMENT_THRESHOLD = 10
+CONF_DEVICE_ID = "device_id"

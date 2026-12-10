@@ -7,7 +7,9 @@ How to write one: the `blueprint-decisions` skill, `references/decision-records.
 
 ## In force
 
-None yet.
+| Record                                                                                    | Decision                                                                                      | Rule |
+| ----------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------- | ---- |
+| [20261210-own-mqtt-connection-with-aiomqtt](20261210-own-mqtt-connection-with-aiomqtt.md) | Connect to the robot's own broker with aiomqtt, not through Home Assistant's MQTT integration | —    |
 
 ## History
 

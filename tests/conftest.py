@@ -1,19 +1,126 @@
 """Shared fixtures for the zoozee tests."""
 
-from collections.abc import Generator
+from collections.abc import Callable, Generator
+import json
 import logging
+from pathlib import Path
 from typing import Any
-from unittest.mock import AsyncMock, patch
+from unittest.mock import patch
 
 import pytest
 from pytest_homeassistant.common import MockConfigEntry
 
-from custom_components.zoozee.const import DOMAIN
-from homeassistant.const import CONF_PASSWORD, CONF_USERNAME
+from custom_components.zoozee.api import ZoozeeApiClientCommunicationError
+from custom_components.zoozee.api.protocol import (
+    DEFAULT_PASSWORD,
+    DEFAULT_PORT,
+    DEFAULT_USERNAME,
+    Message,
+    RobotCommand,
+)
+from custom_components.zoozee.const import CONF_DEVICE_ID, DOMAIN
+from homeassistant.const import CONF_HOST, CONF_PASSWORD, CONF_PORT, CONF_USERNAME
 from homeassistant.core import HomeAssistant
 
-# The response the demo endpoint returns; the client turns it into the device payload.
-API_RESPONSE: dict[str, Any] = {"userId": 1, "id": 1, "title": "demo", "body": "demo"}
+DEVICE_ID = "f743679b-b27a-86a9-e1d3-41ae24435030"
+MAC = "20:4e:f6:00:00:01"
+HOST = "192.0.2.10"
+ENTRY_DATA = {
+    CONF_HOST: HOST,
+    CONF_PORT: DEFAULT_PORT,
+    CONF_USERNAME: DEFAULT_USERNAME,
+    CONF_PASSWORD: DEFAULT_PASSWORD,
+    CONF_DEVICE_ID: DEVICE_ID,
+}
+
+
+def load_reports() -> list[Message]:
+    """
+    Load the reports captured from a real Z70.
+
+    Returns:
+        The reports, in the order the fake robot sends them.
+
+    """
+    raw = json.loads((Path(__file__).parent / "fixtures" / "reports.json").read_text(encoding="utf-8"))
+    return [Message(code=item["f"], payload=item.get("p")) for item in raw]
+
+
+class FakeZoozeeClient:
+    """
+    Stand-in for ZoozeeClient: it connects at once and answers a refresh with the captured reports.
+
+    `sent` records every command as `(code, payload)`.
+    """
+
+    def __init__(self, **kwargs: Any) -> None:
+        """Accept the real client's arguments."""
+        self.kwargs = kwargs
+        self.connected = True
+        self.reports = load_reports()
+        self.sent: list[tuple[int, Any]] = []
+        self.fail_requests = False
+        self._message_listeners: list[Callable[[Message], None]] = []
+        self._connection_listeners: list[Callable[[bool], None]] = []
+
+    @property
+    def device_id(self) -> str:
+        """The configured device ID."""
+        return self.kwargs["device_id"]
+
+    def add_message_listener(self, listener: Callable[[Message], None]) -> Callable[[], None]:
+        """Register a report listener."""
+        self._message_listeners.append(listener)
+        return lambda: self._message_listeners.remove(listener)
+
+    def add_connection_listener(self, listener: Callable[[bool], None]) -> Callable[[], None]:
+        """Register a connection listener."""
+        self._connection_listeners.append(listener)
+        return lambda: self._connection_listeners.remove(listener)
+
+    async def async_run(self) -> None:
+        """Stay connected until cancelled; reports arrive through `push`."""
+
+    async def async_wait_connected(self, timeout: float = 10) -> None:
+        """Fail like the real client when the fake is set to disconnected."""
+        if not self.connected:
+            msg = "not connected"
+            raise ZoozeeApiClientCommunicationError(msg)
+
+    async def async_send(self, code: int, payload: Any = None) -> None:
+        """Record the command; a refresh makes the fake robot report everything."""
+        if not self.connected:
+            msg = "not connected"
+            raise ZoozeeApiClientCommunicationError(msg)
+        self.sent.append((code, payload))
+        if code == RobotCommand.REFRESH:
+            for report in self.reports:
+                self.push(report)
+
+    async def async_request(self, code: int, payload: Any = None, *, reply: int, timeout: float = 10) -> Message:
+        """
+        Send, then return the matching captured report.
+
+        Returns:
+            The first captured report with the code `reply`.
+
+        """
+        if self.fail_requests:
+            msg = "no reply"
+            raise ZoozeeApiClientCommunicationError(msg)
+        await self.async_send(code, payload)
+        return next(report for report in self.reports if report.code == reply)
+
+    def push(self, message: Message) -> None:
+        """Deliver one report as if the robot had sent it."""
+        for listener in list(self._message_listeners):
+            listener(message)
+
+    def set_connected(self, *, connected: bool) -> None:
+        """Simulate the connection coming up or dropping."""
+        self.connected = connected
+        for listener in list(self._connection_listeners):
+            listener(connected)
 
 
 @pytest.fixture(autouse=True)
@@ -31,32 +138,33 @@ def fail_on_deprecation_report(caplog: pytest.LogCaptureFixture) -> Generator[No
 
 
 @pytest.fixture
-def mock_api() -> Generator[AsyncMock]:
-    """Replace the client's HTTP layer, keeping its payload logic under test."""
-    with patch(
-        "custom_components.zoozee.api.client.ZoozeeApiClient._api_wrapper",
-        new_callable=AsyncMock,
-        return_value=API_RESPONSE,
-    ) as api_wrapper:
-        yield api_wrapper
+def mock_api() -> Generator[FakeZoozeeClient]:
+    """Replace the MQTT client with a fake robot that answers from the captured reports."""
+    client = FakeZoozeeClient()
+    with patch("custom_components.zoozee.ZoozeeClient", side_effect=lambda **kwargs: _bind(client, kwargs)):
+        yield client
+
+
+def _bind(client: FakeZoozeeClient, kwargs: dict[str, Any]) -> FakeZoozeeClient:
+    client.kwargs = kwargs
+    return client
 
 
 @pytest.fixture
-def config_entry(request: pytest.FixtureRequest) -> MockConfigEntry:
-    """Return a config entry for this integration; parametrize it indirectly to set its options."""
+def config_entry() -> MockConfigEntry:
+    """Return a config entry for this integration, not yet added to hass."""
     return MockConfigEntry(
         domain=DOMAIN,
-        title="demo",
-        unique_id="demo",
-        data={CONF_USERNAME: "demo", CONF_PASSWORD: "secret"},
-        options=getattr(request, "param", {}),
+        title="Zoozee Z70",
+        unique_id=MAC,
+        data=ENTRY_DATA,
     )
 
 
 @pytest.fixture
 async def init_integration(
     hass: HomeAssistant,
-    mock_api: AsyncMock,
+    mock_api: FakeZoozeeClient,
     config_entry: MockConfigEntry,
 ) -> MockConfigEntry:
     """

@@ -1,39 +1,48 @@
 {
-  "entity": {
-    "sensor": {
-      "filter_life": {
-        "default": "mdi:air-filter"
-      }
-    },
-    "switch": {
-      "child_lock": {
-        "default": "mdi:lock",
-        "state": {
-          "off": "mdi:lock-open-variant"
+  "config": {
+    "step": {
+      "user": {
+        "sections": {
+          "advanced": "mdi:lan"
         }
       },
-      "led_display": {
-        "default": "mdi:led-on",
-        "state": {
-          "off": "mdi:led-off"
+      "reconfigure": {
+        "sections": {
+          "advanced": "mdi:lan"
         }
       }
+    }
+  },
+  "entity": {
+    "sensor": {
+      "status": {
+        "default": "mdi:robot-vacuum"
+      },
+      "cleaning_time": {
+        "default": "mdi:timer-outline"
+      },
+      "cleaned_area": {
+        "default": "mdi:texture-box"
+      },
+      "ip_address": {
+        "default": "mdi:ip-network"
+      },
+      "wifi_ssid": {
+        "default": "mdi:wifi"
+      }
     },
-    "select": {
-      "fan_speed": {
-        "default": "mdi:fan",
+    "binary_sensor": {
+      "water_tank": {
+        "default": "mdi:water",
         "state": {
-          "low": "mdi:fan-speed-1",
-          "medium": "mdi:fan-speed-2",
-          "high": "mdi:fan-speed-3",
-          "auto": "mdi:fan-auto"
+          "off": "mdi:water-off"
         }
       }
     }
   },
   "services": {
-    "refresh_data": {
-      "service": "mdi:refresh"
+    "go_to": {
+      "service": "mdi:map-marker-path"
     }
   }
 }

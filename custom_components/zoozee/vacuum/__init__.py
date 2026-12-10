@@ -1,10 +1,10 @@
-"""Button platform for zoozee."""
+"""Vacuum platform for zoozee."""
 
 from typing import TYPE_CHECKING
 
-from .reset_filter import ENTITY_DESCRIPTIONS, ZoozeeButton
+from .robot import ENTITY_DESCRIPTION, ZoozeeVacuum
 
-# Acts on the device: the coordinator does not limit outbound calls.
+# Commands go to one robot over one connection; send them one at a time.
 PARALLEL_UPDATES = 1
 
 if TYPE_CHECKING:
@@ -18,5 +18,5 @@ async def async_setup_entry(
     entry: ZoozeeConfigEntry,
     async_add_entities: AddEntitiesCallback,
 ) -> None:
-    """Set up the button platform."""
-    async_add_entities(ZoozeeButton(entry.runtime_data.coordinator, description) for description in ENTITY_DESCRIPTIONS)
+    """Set up the vacuum platform."""
+    async_add_entities([ZoozeeVacuum(entry.runtime_data.coordinator, ENTITY_DESCRIPTION)])

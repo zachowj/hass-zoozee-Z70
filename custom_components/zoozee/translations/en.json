@@ -2,141 +2,189 @@
   "config": {
     "step": {
       "user": {
-        "description": "If you need help with the configuration have a look at the [documentation]({documentation_url}).",
+        "description": "Connect to the zoozee Z70 on your local network. Give the robot a fixed IP address in your router first, so it keeps working after a restart.",
         "data": {
-          "username": "Username",
-          "password": "Password"
+          "host": "Host"
         },
         "data_description": {
-          "username": "The account name you use to sign in to the device.",
-          "password": "The password for that account. It is stored encrypted and never written to the log."
+          "host": "The IP address or hostname of the robot."
+        },
+        "sections": {
+          "advanced": {
+            "name": "Broker connection",
+            "description": "The robot's built-in MQTT broker. The defaults are the same on every Z70; change them only if yours differs.",
+            "data": {
+              "port": "Port",
+              "username": "Username",
+              "password": "Password"
+            },
+            "data_description": {
+              "port": "The port of the robot's MQTT broker.",
+              "username": "The broker's username.",
+              "password": "The broker's password."
+            }
+          }
+        }
+      },
+      "device_id": {
+        "title": "Enter the device ID",
+        "description": "The robot at {host} answered but did not announce its device ID in time. Enter it here: it is the ID in the robot's MQTT topics, the part between `device/` and `/app`.",
+        "data": {
+          "device_id": "Device ID"
+        },
+        "data_description": {
+          "device_id": "The UUID from the robot's MQTT topics."
         }
       },
       "reconfigure": {
-        "description": "Update the credentials for this integration.",
+        "description": "Update the connection to {name}.",
         "data": {
-          "username": "Username",
-          "password": "Password"
+          "host": "Host"
         },
         "data_description": {
-          "username": "The account name you use to sign in to the device.",
-          "password": "The password for that account."
-        }
-      },
-      "reauth_confirm": {
-        "title": "Reauthenticate integration",
-        "description": "The credentials for {username} are no longer valid. Provide updated credentials to restore access.",
-        "data": {
-          "username": "Username",
-          "password": "Password"
+          "host": "The IP address or hostname of the robot."
         },
-        "data_description": {
-          "username": "The account name you use to sign in to the device.",
-          "password": "The current password for that account."
+        "sections": {
+          "advanced": {
+            "name": "Broker connection",
+            "description": "The robot's built-in MQTT broker. The defaults are the same on every Z70; change them only if yours differs.",
+            "data": {
+              "port": "Port",
+              "username": "Username",
+              "password": "Password"
+            },
+            "data_description": {
+              "port": "The port of the robot's MQTT broker.",
+              "username": "The broker's username.",
+              "password": "The broker's password."
+            }
+          }
         }
       }
     },
     "error": {
-      "cannot_connect": "Unable to connect to the server.",
-      "invalid_auth": "The username or password is wrong.",
+      "cannot_connect": "Unable to connect to the robot's MQTT broker.",
+      "invalid_auth": "The broker rejected the username or password.",
+      "no_reply": "The robot did not answer with this device ID.",
       "unknown": "An unknown error occurred."
     },
     "abort": {
-      "already_configured": "This entry is already configured."
+      "already_configured": "This robot is already configured.",
+      "reconfigure_successful": "The connection was updated.",
+      "wrong_device": "This address belongs to a different robot."
     }
   },
-  "options": {
-    "step": {
-      "init": {
-        "title": "Integration options",
-        "description": "Adjust how this integration interprets the device.",
-        "data": {
-          "filter_replacement_threshold": "Filter replacement threshold"
-        },
-        "data_description": {
-          "filter_replacement_threshold": "Report that the filter needs replacing once its remaining life drops below this percentage."
+  "entity": {
+    "sensor": {
+      "status": {
+        "name": "Status",
+        "state": {
+          "idle": "Idle",
+          "charging": "Charging",
+          "battery_full": "Fully charged",
+          "charging_for_sweep": "Charging to resume cleaning",
+          "back_to_charge": "Returning to charge",
+          "back_home": "Returning to dock",
+          "sweeping": "Cleaning",
+          "sweeping_paused": "Cleaning paused",
+          "recover_localization": "Relocating",
+          "manual_move": "Moving",
+          "unknown": "Unknown",
+          "sweep_spot": "Spot cleaning",
+          "sweep_spot_paused": "Spot cleaning paused",
+          "back_home_paused": "Return to dock paused",
+          "region_sweep": "Cleaning region",
+          "region_sweep_paused": "Region cleaning paused",
+          "drawing_sweep": "Cleaning drawn area",
+          "drawing_sweep_paused": "Drawn area cleaning paused",
+          "smart_sweep": "Cleaning rooms",
+          "smart_sweep_paused": "Room cleaning paused",
+          "auto_exploring": "Exploring",
+          "auto_exploring_paused": "Exploring paused",
+          "edge_sweeping": "Edge cleaning",
+          "edge_sweeping_paused": "Edge cleaning paused",
+          "online": "Online",
+          "offline": "Offline",
+          "firmware_updating": "Updating firmware",
+          "speech_updating": "Updating voice pack",
+          "connecting": "Connecting"
+        }
+      },
+      "cleaning_time": {
+        "name": "Cleaning time"
+      },
+      "cleaned_area": {
+        "name": "Cleaned area"
+      },
+      "board_temperature": {
+        "name": "Board temperature"
+      },
+      "ip_address": {
+        "name": "IP address"
+      },
+      "wifi_ssid": {
+        "name": "Wi-Fi network"
+      }
+    },
+    "binary_sensor": {
+      "water_tank": {
+        "name": "Water tank"
+      }
+    },
+    "vacuum": {
+      "vacuum": {
+        "state_attributes": {
+          "fan_speed": {
+            "name": "Fan speed",
+            "state": {
+              "quiet": "Quiet",
+              "normal": "Normal",
+              "high": "High",
+              "max": "Max"
+            }
+          },
+          "fan_speed_list": {
+            "name": "Fan speeds"
+          }
         }
       }
     }
   },
   "exceptions": {
-    "authentication_failed": {
-      "message": "Authentication failed during the data update."
+    "cannot_connect": {
+      "message": "Unable to connect to the robot's MQTT broker."
     },
-    "update_failed": {
-      "message": "Failed to fetch data from the device."
+    "invalid_auth": {
+      "message": "The robot's MQTT broker rejected the username or password."
     },
-    "switch_set_failed": {
-      "message": "Failed to change the {name} setting on the device."
+    "no_reply": {
+      "message": "The robot stopped answering."
     },
-    "number_set_failed": {
-      "message": "Failed to set the target humidity on the device."
+    "command_failed": {
+      "message": "The command could not be sent to the robot."
     },
-    "reset_filter_failed": {
-      "message": "Failed to reset the filter timer on the device."
-    },
-    "fan_speed_set_failed": {
-      "message": "Failed to change the fan speed on the device."
-    },
-    "fan_state_set_failed": {
-      "message": "Failed to turn the fan on or off."
+    "position_unknown": {
+      "message": "The robot has not reported its position yet."
     },
     "invalid_fan_speed": {
-      "message": "{speed} is not a fan speed this device supports."
-    }
-  },
-  "entity": {
-    "sensor": {
-      "filter_life": {
-        "name": "Filter life remaining"
-      },
-      "runtime": {
-        "name": "Total runtime"
-      }
+      "message": "{fan_speed} is not a fan speed of this robot. Choose one of: {options}."
     },
-    "binary_sensor": {
-      "filter_replacement": {
-        "name": "Filter replacement needed"
-      }
-    },
-    "switch": {
-      "child_lock": {
-        "name": "Child lock"
-      },
-      "led_display": {
-        "name": "LED display"
-      }
-    },
-    "select": {
-      "fan_speed": {
-        "name": "Fan speed",
-        "state": {
-          "low": "Low",
-          "medium": "Medium",
-          "high": "High",
-          "auto": "Auto"
-        }
-      }
-    },
-    "number": {
-      "target_humidity": {
-        "name": "Target humidity"
-      }
-    },
-    "button": {
-      "reset_filter": {
-        "name": "Reset filter timer"
-      }
+    "invalid_command": {
+      "message": "{command} is not a command number."
     }
   },
   "services": {
-    "refresh_data": {
-      "name": "Refresh data",
-      "description": "Fetches the current device state immediately instead of waiting for the next poll.",
+    "go_to": {
+      "name": "Go to",
+      "description": "Drives the robot to a point on its map.",
       "fields": {
-        "config_entry_id": {
-          "name": "Integration entry",
-          "description": "The configuration entry to refresh."
+        "x": {
+          "name": "X",
+          "description": "The point's x coordinate on the robot's map, in metres."
+        },
+        "y": {
+          "name": "Y",
+          "description": "The point's y coordinate on the robot's map, in metres."
         }
       }
     }

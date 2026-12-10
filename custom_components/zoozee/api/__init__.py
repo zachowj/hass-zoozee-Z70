@@ -1,30 +1,23 @@
 """
-API package for zoozee.
+API package for zoozee: the MQTT client for the broker that runs on the robot.
 
 Exception hierarchy:
     ZoozeeApiClientError (base)
-    ├── ZoozeeApiClientCommunicationError (network/timeout)
-    │   └── ZoozeeApiClientRateLimitError (429, carries retry_after)
-    └── ZoozeeApiClientAuthenticationError (401/403)
+    ├── ZoozeeApiClientCommunicationError (unreachable, dropped, no reply)
+    └── ZoozeeApiClientAuthenticationError (CONNACK 4/5)
 
-The coordinator maps them onto ConfigEntryAuthFailed and UpdateFailed; nothing else
-in the integration imports this package.
+The broker has no rate limit, so there is no rate-limit exception. The coordinator maps these onto Home Assistant's
+exceptions; nothing else in the integration imports this package.
 """
 
-from .client import (
-    FAN_SPEEDS,
-    ZoozeeApiClient,
-    ZoozeeApiClientAuthenticationError,
-    ZoozeeApiClientCommunicationError,
-    ZoozeeApiClientError,
-    ZoozeeApiClientRateLimitError,
-)
+from .client import ZoozeeClient, async_discover_device_id, async_get_network_info
+from .exceptions import ZoozeeApiClientAuthenticationError, ZoozeeApiClientCommunicationError, ZoozeeApiClientError
 
 __all__ = [
-    "FAN_SPEEDS",
-    "ZoozeeApiClient",
     "ZoozeeApiClientAuthenticationError",
     "ZoozeeApiClientCommunicationError",
     "ZoozeeApiClientError",
-    "ZoozeeApiClientRateLimitError",
+    "ZoozeeClient",
+    "async_discover_device_id",
+    "async_get_network_info",
 ]

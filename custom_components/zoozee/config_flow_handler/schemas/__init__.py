@@ -1,10 +1,10 @@
-"""probatio schemas for the config, options and reauth forms."""
+"""probatio schemas for the config flow forms."""
 
-from .config import get_credentials_schema, get_user_schema
-from .options import get_options_schema
+from .config import SECTION_ADVANCED, flatten_connection, get_connection_schema, get_device_id_schema
 
 __all__ = [
-    "get_credentials_schema",
-    "get_options_schema",
-    "get_user_schema",
+    "SECTION_ADVANCED",
+    "flatten_connection",
+    "get_connection_schema",
+    "get_device_id_schema",
 ]

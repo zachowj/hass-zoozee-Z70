@@ -1,89 +1,44 @@
-"""Tests for the entities the example integration exposes."""
-
-from unittest.mock import AsyncMock
+"""The entities show what the robot reported."""
 
 import pytest
 from pytest_homeassistant.common import MockConfigEntry
 
-from custom_components.zoozee.api import ZoozeeApiClientError
-from custom_components.zoozee.const import CONF_FILTER_REPLACEMENT_THRESHOLD
-from homeassistant.components.fan import DOMAIN as FAN_DOMAIN, SERVICE_SET_PERCENTAGE
-from homeassistant.const import ATTR_ENTITY_ID, STATE_UNAVAILABLE
 from homeassistant.core import HomeAssistant
-from homeassistant.exceptions import HomeAssistantError
-from homeassistant.helpers import entity_registry as er
 
 
-async def test_entities_read_the_coordinator_payload(
-    init_integration: MockConfigEntry,
-    hass: HomeAssistant,
-) -> None:
-    """Every entity takes its state from the payload the client built."""
-    # seed = 1 * 47 + 1 * 13 = 60
-    assert hass.states.get("sensor.demo_filter_life_remaining").state == "40"
-    assert hass.states.get("binary_sensor.demo_filter_replacement_needed").state == "off"
-    assert hass.states.get("select.demo_fan_speed").state == "auto"
-    assert hass.states.get("switch.demo_child_lock").state == "off"
-    assert hass.states.get("number.demo_target_humidity").state == "50.0"
-
-
-@pytest.mark.parametrize("config_entry", [{CONF_FILTER_REPLACEMENT_THRESHOLD: 50}], indirect=True)
-@pytest.mark.usefixtures("init_integration")
-async def test_filter_replacement_follows_the_threshold_option(hass: HomeAssistant) -> None:
-    """A threshold above the remaining filter life turns the warning on."""
-    assert hass.states.get("binary_sensor.demo_filter_replacement_needed").state == "on"
-
-
-async def test_fan_is_the_main_feature_entity(
-    init_integration: MockConfigEntry,
-    hass: HomeAssistant,
-) -> None:
-    """The fan carries the device name alone, not a repeated name."""
-    state = hass.states.get("fan.demo")
-
+@pytest.mark.usefixtures("entity_registry_enabled_by_default", "init_integration")
+@pytest.mark.parametrize(
+    ("entity_id", "expected"),
+    [
+        ("vacuum.zoozee_z70", "docked"),
+        ("sensor.zoozee_z70_battery", "78"),
+        ("sensor.zoozee_z70_status", "charging"),
+        ("sensor.zoozee_z70_cleaning_time", "2.06723333333333"),
+        ("sensor.zoozee_z70_cleaned_area", "0.534599959850311"),
+        ("sensor.zoozee_z70_board_temperature", "30.0"),
+        ("sensor.zoozee_z70_ip_address", "192.0.2.10"),
+        ("sensor.zoozee_z70_wi_fi_network", "test-network"),
+        ("binary_sensor.zoozee_z70_charging", "on"),
+        ("binary_sensor.zoozee_z70_water_tank", "off"),
+    ],
+)
+async def test_entity_states(hass: HomeAssistant, entity_id: str, expected: str) -> None:
+    """Each entity carries the value from the captured reports."""
+    state = hass.states.get(entity_id)
     assert state is not None
-    assert state.attributes["friendly_name"] == "demo"
+    assert state.state == expected
 
 
-async def test_led_display_is_disabled_by_default(
-    init_integration: MockConfigEntry,
-    hass: HomeAssistant,
-) -> None:
-    """The noisy diagnostic switch is not created until the user enables it."""
-    entry = er.async_get(hass).async_get("switch.demo_led_display")
-
-    assert entry is not None
-    assert entry.disabled_by is er.RegistryEntryDisabler.INTEGRATION
+@pytest.mark.usefixtures("init_integration")
+async def test_vacuum_attributes(hass: HomeAssistant) -> None:
+    """The vacuum reports its suction level and offers the robot's four."""
+    state = hass.states.get("vacuum.zoozee_z70")
+    assert state is not None
+    assert state.attributes["fan_speed"] == "max"
+    assert state.attributes["fan_speed_list"] == ["quiet", "normal", "high", "max"]
 
 
-async def test_write_failure_raises_translated_error(
-    init_integration: MockConfigEntry,
-    hass: HomeAssistant,
-    mock_api: AsyncMock,
-) -> None:
-    """A failing device call surfaces as a translated HomeAssistantError."""
-    mock_api.side_effect = ZoozeeApiClientError("boom")
-
-    with pytest.raises(HomeAssistantError) as err:
-        await hass.services.async_call(
-            FAN_DOMAIN,
-            SERVICE_SET_PERCENTAGE,
-            {ATTR_ENTITY_ID: "fan.demo", "percentage": 100},
-            blocking=True,
-        )
-
-    assert err.value.translation_key == "fan_speed_set_failed"
-
-
-async def test_entities_go_unavailable_when_the_poll_fails(
-    init_integration: MockConfigEntry,
-    hass: HomeAssistant,
-    mock_api: AsyncMock,
-) -> None:
-    """A failed refresh makes the entities unavailable rather than stale."""
-    mock_api.side_effect = ZoozeeApiClientError("boom")
-
-    await init_integration.runtime_data.coordinator.async_refresh()
-    await hass.async_block_till_done()
-
-    assert hass.states.get("sensor.demo_filter_life_remaining").state == STATE_UNAVAILABLE
+async def test_diagnostics_entities_disabled_by_default(hass: HomeAssistant, init_integration: MockConfigEntry) -> None:
+    """The diagnostic sensors most users never need start disabled."""
+    assert hass.states.get("sensor.zoozee_z70_ip_address") is None
+    assert hass.states.get("sensor.zoozee_z70_battery") is not None

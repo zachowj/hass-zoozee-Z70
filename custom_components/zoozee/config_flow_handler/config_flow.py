@@ -1,17 +1,36 @@
-"""Config flow for zoozee — user setup, reconfigure and reauth."""
+"""Config flow for zoozee: find the robot on its own broker, then identify it by MAC address."""
 
+from collections.abc import Awaitable, Callable
 from typing import Any
 
-from custom_components.zoozee.api import ZoozeeApiClientAuthenticationError, ZoozeeApiClientCommunicationError
-from custom_components.zoozee.const import DOMAIN, LOGGER
+from custom_components.zoozee.api import ZoozeeApiClientAuthenticationError, ZoozeeApiClientError
+from custom_components.zoozee.const import CONF_DEVICE_ID, DOMAIN, LOGGER, MANUFACTURER, MODEL
 from homeassistant import config_entries
-from homeassistant.const import CONF_PASSWORD, CONF_USERNAME
-from homeassistant.loader import async_get_loaded_integration
-from homeassistant.util import slugify
 
-from .options_flow import ZoozeeOptionsFlow
-from .schemas import get_credentials_schema, get_user_schema
-from .validators import validate_credentials
+from .schemas import flatten_connection, get_connection_schema, get_device_id_schema
+from .validators import async_discover, async_identify
+
+TITLE = f"{MANUFACTURER} {MODEL}"
+
+
+async def _attempt[T](call: Callable[[], Awaitable[T]], errors: dict[str, str], field: str = "base") -> T | None:
+    """
+    Run one connection check and record what went wrong in `errors`.
+
+    Returns:
+        The check's result, or None when it failed.
+
+    """
+    try:
+        return await call()
+    except ZoozeeApiClientAuthenticationError:
+        errors["base"] = "invalid_auth"
+    except ZoozeeApiClientError:
+        errors[field] = "cannot_connect" if field == "base" else "no_reply"
+    except Exception:  # noqa: BLE001 - Anything unexpected still has to reach the form.
+        LOGGER.exception("Unexpected exception")
+        errors["base"] = "unknown"
+    return None
 
 
 class ZoozeeConfigFlowHandler(config_entries.ConfigFlow, domain=DOMAIN):
@@ -19,54 +38,59 @@ class ZoozeeConfigFlowHandler(config_entries.ConfigFlow, domain=DOMAIN):
 
     VERSION = 1
 
-    @staticmethod
-    def async_get_options_flow(
-        config_entry: config_entries.ConfigEntry,
-    ) -> ZoozeeOptionsFlow:
-        """
-        Return the options flow for this handler.
-
-        Returns:
-            The options flow instance.
-
-        """
-        return ZoozeeOptionsFlow()
+    def __init__(self) -> None:
+        """Start with no connection details."""
+        self._connection: dict[str, Any] = {}
 
     async def async_step_user(
         self,
         user_input: dict[str, Any] | None = None,
     ) -> config_entries.ConfigFlowResult:
         """
-        Handle a flow started by the user.
+        Ask for the robot's address, then listen for its device ID.
 
         Returns:
-            The form, or the created config entry.
+            The form, the manual device ID step, or the created entry.
 
         """
         errors: dict[str, str] = {}
-
         if user_input is not None:
-            errors = await self._async_validate(user_input)
+            self._connection = flatten_connection(user_input)
+            connection = self._connection
+            device_id = await _attempt(lambda: async_discover(connection), errors)
             if not errors:
-                # The username is the unique ID of last resort. A real integration
-                # uses a serial number, MAC or account ID instead.
-                await self.async_set_unique_id(slugify(user_input[CONF_USERNAME]))
-                self._abort_if_unique_id_configured()
-
-                return self.async_create_entry(
-                    title=user_input[CONF_USERNAME],
-                    data=user_input,
-                )
-
-        integration = async_get_loaded_integration(self.hass, DOMAIN)
+                if device_id is None:
+                    return await self.async_step_device_id()
+                return await self._async_create(device_id, errors)
 
         return self.async_show_form(
             step_id="user",
-            data_schema=get_user_schema(user_input),
+            data_schema=get_connection_schema(user_input),
             errors=errors,
-            description_placeholders={
-                "documentation_url": integration.documentation or "",
-            },
+        )
+
+    async def async_step_device_id(
+        self,
+        user_input: dict[str, Any] | None = None,
+    ) -> config_entries.ConfigFlowResult:
+        """
+        Ask for the device ID when the robot did not announce it in time.
+
+        Returns:
+            The form, or the created entry.
+
+        """
+        errors: dict[str, str] = {}
+        if user_input is not None:
+            result = await self._async_create(user_input[CONF_DEVICE_ID].strip(), errors, field=CONF_DEVICE_ID)
+            if not errors:
+                return result
+
+        return self.async_show_form(
+            step_id="device_id",
+            data_schema=self.add_suggested_values_to_schema(get_device_id_schema(), user_input),
+            errors=errors,
+            description_placeholders={"host": self._connection.get("host", "")},
         )
 
     async def async_step_reconfigure(
@@ -74,7 +98,7 @@ class ZoozeeConfigFlowHandler(config_entries.ConfigFlow, domain=DOMAIN):
         user_input: dict[str, Any] | None = None,
     ) -> config_entries.ConfigFlowResult:
         """
-        Handle reconfiguration of an existing entry.
+        Change the robot's address or broker login, after checking it is still the same robot.
 
         Returns:
             The form, or the abort that follows the entry update.
@@ -82,85 +106,48 @@ class ZoozeeConfigFlowHandler(config_entries.ConfigFlow, domain=DOMAIN):
         """
         entry = self._get_reconfigure_entry()
         errors: dict[str, str] = {}
-
         if user_input is not None:
-            errors = await self._async_validate(user_input)
-            if not errors:
-                return self.async_update_reload_and_abort(entry, data_updates=user_input)
+            connection = flatten_connection(user_input)
+            device_id = entry.data[CONF_DEVICE_ID]
+            mac = await _attempt(lambda: async_identify(connection, device_id), errors)
+            if mac is not None:
+                await self.async_set_unique_id(mac)
+                self._abort_if_unique_id_mismatch(reason="wrong_device")
+                return self.async_update_reload_and_abort(entry, data_updates=connection)
 
         return self.async_show_form(
             step_id="reconfigure",
-            data_schema=self.add_suggested_values_to_schema(
-                get_credentials_schema(entry.data.get(CONF_USERNAME, "")),
-                entry.data,
-            ),
+            data_schema=get_connection_schema(user_input or entry.data),
             errors=errors,
+            description_placeholders={"name": entry.title},
         )
 
-    async def async_step_reauth(
+    async def _async_create(
         self,
-        entry_data: dict[str, Any],
+        device_id: str,
+        errors: dict[str, str],
+        field: str = "base",
     ) -> config_entries.ConfigFlowResult:
         """
-        Start reauthentication after the coordinator reported invalid credentials.
+        Identify the robot and create its entry, or record why that failed.
 
         Returns:
-            The result of the reauth_confirm step.
+            The created entry, or the user form again when the robot did not answer.
 
         """
-        return await self.async_step_reauth_confirm()
-
-    async def async_step_reauth_confirm(
-        self,
-        user_input: dict[str, Any] | None = None,
-    ) -> config_entries.ConfigFlowResult:
-        """
-        Collect and verify replacement credentials.
-
-        Returns:
-            The form, or the abort that follows the entry update.
-
-        """
-        entry = self._get_reauth_entry()
-        errors: dict[str, str] = {}
-
-        if user_input is not None:
-            errors = await self._async_validate(user_input)
-            if not errors:
-                return self.async_update_reload_and_abort(entry, data_updates=user_input)
-
-        return self.async_show_form(
-            step_id="reauth_confirm",
-            data_schema=get_credentials_schema(entry.data.get(CONF_USERNAME, "")),
-            errors=errors,
-            description_placeholders={
-                "username": entry.data.get(CONF_USERNAME, ""),
-            },
-        )
-
-    async def _async_validate(self, user_input: dict[str, Any]) -> dict[str, str]:
-        """
-        Test the submitted credentials.
-
-        Returns:
-            An empty dict when they work, otherwise the errors for the form.
-
-        """
-        try:
-            await validate_credentials(
-                self.hass,
-                username=user_input[CONF_USERNAME],
-                password=user_input[CONF_PASSWORD],
+        connection = self._connection
+        mac = await _attempt(lambda: async_identify(connection, device_id), errors, field)
+        if mac is None:
+            if field != "base":
+                return self.async_show_form(step_id="device_id", data_schema=get_device_id_schema(), errors=errors)
+            return self.async_show_form(
+                step_id="user",
+                data_schema=get_connection_schema(connection),
+                errors=errors,
             )
-        except ZoozeeApiClientAuthenticationError:
-            return {"base": "invalid_auth"}
-        except ZoozeeApiClientCommunicationError:
-            return {"base": "cannot_connect"}
-        except Exception:  # noqa: BLE001 - Anything unexpected still has to reach the form.
-            LOGGER.exception("Unexpected exception")
-            return {"base": "unknown"}
-
-        return {}
+        await self.async_set_unique_id(mac)
+        self._abort_if_unique_id_configured(updates={**connection, CONF_DEVICE_ID: device_id})
+        return self.async_create_entry(title=TITLE, data={**connection, CONF_DEVICE_ID: device_id})
 
 
 __all__ = ["ZoozeeConfigFlowHandler"]

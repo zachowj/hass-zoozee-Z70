@@ -2,7 +2,7 @@
 
 from typing import TYPE_CHECKING
 
-from .filter import ENTITY_DESCRIPTIONS, ZoozeeFilterSensor
+from .status import ENTITY_DESCRIPTIONS, ZoozeeBinarySensor
 
 # Read-only platform: the coordinator already serializes the fetch.
 PARALLEL_UPDATES = 0
@@ -20,5 +20,5 @@ async def async_setup_entry(
 ) -> None:
     """Set up the binary_sensor platform."""
     async_add_entities(
-        ZoozeeFilterSensor(entry.runtime_data.coordinator, description) for description in ENTITY_DESCRIPTIONS
+        ZoozeeBinarySensor(entry.runtime_data.coordinator, description) for description in ENTITY_DESCRIPTIONS
     )

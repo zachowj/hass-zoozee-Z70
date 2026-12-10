@@ -1,21 +1,20 @@
-"""Tests for how the integration handles a poll that fails."""
+"""The coordinator follows what the robot pushes, and notices when it goes away."""
 
 from datetime import timedelta
-import logging
 
 from freezegun.api import FrozenDateTimeFactory
 import pytest
 from pytest_homeassistant.common import MockConfigEntry, async_fire_time_changed
-from pytest_homeassistant.test_util.aiohttp import AiohttpClientMocker
 
-from custom_components.zoozee.api.client import API_URL, DEFAULT_RETRY_AFTER
-from custom_components.zoozee.const import LOGGER
-from custom_components.zoozee.coordinator.base import MIN_RETRY_AFTER, UPDATE_INTERVAL
+from custom_components.zoozee.api.protocol import Message
+from custom_components.zoozee.coordinator.base import ACTIVE_INTERVAL, IDLE_INTERVAL, STALE_AFTER_INTERVALS
+from homeassistant.config_entries import ConfigEntryState
 from homeassistant.const import STATE_UNAVAILABLE
 from homeassistant.core import HomeAssistant
 
-ENTITY_ID = "sensor.demo_filter_life_remaining"
-DEMO_RESPONSE = {"userId": 1, "id": 1}
+from .conftest import FakeZoozeeClient  # noqa: TID251 - The fake robot and captured constants are shared from conftest.
+
+BATTERY = "sensor.zoozee_z70_battery"
 
 
 async def _tick(hass: HomeAssistant, freezer: FrozenDateTimeFactory, delta: timedelta) -> None:
@@ -24,64 +23,77 @@ async def _tick(hass: HomeAssistant, freezer: FrozenDateTimeFactory, delta: time
     await hass.async_block_till_done()
 
 
-@pytest.mark.parametrize(
-    ("headers", "wait"),
-    [
-        ({"Retry-After": "120"}, 120),
-        ({}, DEFAULT_RETRY_AFTER),
-        ({"Retry-After": "Wed, 21 Oct 2026 07:28:00 GMT"}, DEFAULT_RETRY_AFTER),
-        ({"Retry-After": "0"}, MIN_RETRY_AFTER),
-        ({"Retry-After": "99999999"}, UPDATE_INTERVAL.total_seconds()),
-    ],
-)
-async def test_rate_limit_delays_the_next_refresh(
-    hass: HomeAssistant,
-    config_entry: MockConfigEntry,
-    aioclient_mock: AiohttpClientMocker,
-    freezer: FrozenDateTimeFactory,
-    headers: dict[str, str],
-    wait: float,
+@pytest.mark.usefixtures("init_integration")
+async def test_push_updates_entities(hass: HomeAssistant, mock_api: FakeZoozeeClient) -> None:
+    """A report the robot pushes reaches the entity without waiting for a poll."""
+    mock_api.push(Message(code=3, payload=55))
+    await hass.async_block_till_done()
+    assert hass.states.get(BATTERY).state == "55"
+
+
+@pytest.mark.usefixtures("init_integration")
+async def test_poll_sends_refresh(
+    hass: HomeAssistant, mock_api: FakeZoozeeClient, freezer: FrozenDateTimeFactory
 ) -> None:
-    """After a 429 the next poll waits as long as the API asked, within ten seconds and the usual hour."""
-    aioclient_mock.get(API_URL, json=DEMO_RESPONSE)
+    """The timer asks for a refresh, and polls faster while the robot is cleaning."""
+    mock_api.sent.clear()
+    await _tick(hass, freezer, IDLE_INTERVAL)
+    assert (42, {"e_map": False, "s_map": False}) in mock_api.sent
+
+    mock_api.reports = [Message(code=22, payload=6)]
+    await _tick(hass, freezer, IDLE_INTERVAL)
+    mock_api.sent.clear()
+    await _tick(hass, freezer, ACTIVE_INTERVAL)
+    assert mock_api.sent == [(42, {"e_map": False, "s_map": False})]
+
+
+@pytest.mark.usefixtures("init_integration")
+async def test_disconnect_and_reconnect(hass: HomeAssistant, mock_api: FakeZoozeeClient) -> None:
+    """Entities go unavailable when the connection drops and come back when it returns."""
+    mock_api.set_connected(connected=False)
+    await hass.async_block_till_done()
+    assert hass.states.get(BATTERY).state == STATE_UNAVAILABLE
+
+    mock_api.set_connected(connected=True)
+    await hass.async_block_till_done()
+    assert hass.states.get(BATTERY).state == "78"
+
+
+@pytest.mark.usefixtures("init_integration")
+async def test_quiet_robot_goes_unavailable(
+    hass: HomeAssistant, mock_api: FakeZoozeeClient, freezer: FrozenDateTimeFactory
+) -> None:
+    """When the robot stops answering refreshes, its entities go unavailable."""
+    mock_api.reports = []
+    for _ in range(STALE_AFTER_INTERVALS + 1):
+        await _tick(hass, freezer, IDLE_INTERVAL)
+    assert hass.states.get(BATTERY).state == STATE_UNAVAILABLE
+
+
+async def test_setup_retries_without_connection(
+    hass: HomeAssistant, mock_api: FakeZoozeeClient, config_entry: MockConfigEntry
+) -> None:
+    """Setup is retried later when the broker cannot be reached."""
+    mock_api.connected = False
     config_entry.add_to_hass(hass)
     await hass.config_entries.async_setup(config_entry.entry_id)
     await hass.async_block_till_done()
-
-    aioclient_mock.clear_requests()
-    aioclient_mock.get(API_URL, status=429, headers=headers)
-    await _tick(hass, freezer, UPDATE_INTERVAL)
-    assert hass.states.get(ENTITY_ID).state == STATE_UNAVAILABLE
-
-    aioclient_mock.clear_requests()
-    aioclient_mock.get(API_URL, json=DEMO_RESPONSE)
-    await _tick(hass, freezer, timedelta(seconds=wait - 10))
-    assert aioclient_mock.call_count == 0
-
-    await _tick(hass, freezer, timedelta(seconds=11))
-    assert aioclient_mock.call_count == 1
-    assert hass.states.get(ENTITY_ID).state != STATE_UNAVAILABLE
+    assert config_entry.state is ConfigEntryState.SETUP_RETRY
 
 
-async def test_unreachable_api_is_logged_as_information(
-    hass: HomeAssistant,
-    config_entry: MockConfigEntry,
-    aioclient_mock: AiohttpClientMocker,
-    freezer: FrozenDateTimeFactory,
-    caplog: pytest.LogCaptureFixture,
+async def test_setup_retries_without_reply(
+    hass: HomeAssistant, mock_api: FakeZoozeeClient, config_entry: MockConfigEntry
 ) -> None:
-    """A device that does not answer makes entities unavailable without an error in the log."""
-    aioclient_mock.get(API_URL, json=DEMO_RESPONSE)
+    """Setup is retried later when the broker answers but the robot does not."""
+    mock_api.fail_requests = True
     config_entry.add_to_hass(hass)
     await hass.config_entries.async_setup(config_entry.entry_id)
     await hass.async_block_till_done()
+    assert config_entry.state is ConfigEntryState.SETUP_RETRY
 
-    aioclient_mock.clear_requests()
-    aioclient_mock.get(API_URL, exc=TimeoutError)
-    with caplog.at_level(logging.INFO, logger=LOGGER.name):
-        await _tick(hass, freezer, UPDATE_INTERVAL)
 
-    assert hass.states.get(ENTITY_ID).state == STATE_UNAVAILABLE
-    records = [record for record in caplog.records if record.name == LOGGER.name]
-    assert [record.getMessage() for record in records if record.levelno >= logging.WARNING] == []
-    assert any(record.levelno == logging.INFO and "is unavailable" in record.getMessage() for record in records)
+async def test_unload(hass: HomeAssistant, init_integration: MockConfigEntry) -> None:
+    """The entry unloads cleanly."""
+    await hass.config_entries.async_unload(init_integration.entry_id)
+    await hass.async_block_till_done()
+    assert init_integration.state is ConfigEntryState.NOT_LOADED

@@ -5,43 +5,29 @@ from typing import TYPE_CHECKING
 import probatio
 
 from custom_components.zoozee.const import DOMAIN
-from homeassistant.const import ATTR_CONFIG_ENTRY_ID
-from homeassistant.core import SupportsResponse, callback
-from homeassistant.helpers import config_validation as cv
-
-from .refresh_data import async_handle_refresh_data
+from homeassistant.components.vacuum import DOMAIN as VACUUM_DOMAIN
+from homeassistant.core import callback
+from homeassistant.helpers import service
 
 if TYPE_CHECKING:
-    from homeassistant.core import HomeAssistant, ServiceCall, ServiceResponse
+    from homeassistant.core import HomeAssistant
 
-SERVICE_REFRESH_DATA = "refresh_data"
-
-REFRESH_DATA_SCHEMA = probatio.Schema(
-    {
-        probatio.Required(ATTR_CONFIG_ENTRY_ID): cv.string,
-    },
-)
+SERVICE_GO_TO = "go_to"
+ATTR_X = "x"
+ATTR_Y = "y"
 
 
 @callback
 def async_setup_services(hass: HomeAssistant) -> None:
     """Register the integration's service actions once, at component level."""
-
-    async def handle_refresh_data(call: ServiceCall) -> ServiceResponse:
-        """
-        Run the refresh_data action.
-
-        Returns:
-            The handler's response data.
-
-        """
-        return await async_handle_refresh_data(hass, call)
-
-    if not hass.services.has_service(DOMAIN, SERVICE_REFRESH_DATA):
-        hass.services.async_register(
-            DOMAIN,
-            SERVICE_REFRESH_DATA,
-            handle_refresh_data,
-            schema=REFRESH_DATA_SCHEMA,
-            supports_response=SupportsResponse.OPTIONAL,
-        )
+    service.async_register_platform_entity_service(
+        hass,
+        DOMAIN,
+        SERVICE_GO_TO,
+        entity_domain=VACUUM_DOMAIN,
+        schema={
+            probatio.Required(ATTR_X): probatio.Coerce(float),
+            probatio.Required(ATTR_Y): probatio.Coerce(float),
+        },
+        func="async_go_to",
+    )
