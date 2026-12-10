@@ -89,9 +89,21 @@ def _path(value: Any) -> tuple[tuple[float, float], ...] | None:
     return tuple(point for item in points if (point := _point(item)) is not None)
 
 
-_NOT_COMPARED = frozenset({"dock_pose", "extra", "floor_map", "path", "pose", "room_map", "track", "track_run"})
+def _walls(value: Any) -> tuple[Wall, ...] | None:
+    if value is None:
+        return ()
+    if not isinstance(value, list):
+        return None
+    ends = ((_point(item[0]), _point(item[1])) for item in value if isinstance(item, list) and len(item) == 2)
+    return tuple((start, end) for start, end in ends if start is not None and end is not None)
+
+
+_NOT_COMPARED = frozenset(
+    {"dock_pose", "extra", "floor_map", "path", "pose", "room_map", "track", "track_run", "virtual_walls"}
+)
 
 TrackPoint = tuple[float, float] | None
+Wall = tuple[tuple[float, float], tuple[float, float]]
 
 
 @dataclass(slots=True)
@@ -130,6 +142,7 @@ class ZoozeeState:
     path: tuple[tuple[float, float], ...] = ()
     track: tuple[TrackPoint, ...] = ()
     track_run: int | None = None
+    virtual_walls: tuple[Wall, ...] = ()
     map_revision: int = 0
     extra: dict[int, Any] = field(default_factory=dict)
 
@@ -183,6 +196,10 @@ class ZoozeeState:
                 self._set_maps(room_map=_map(p.get("data")))
             case AppReport.ROBOTRACK if isinstance(p, dict):
                 self._extend_track(p)
+            case AppReport.VIRTUAL_WALLS:
+                if (walls := _walls(p)) is not None and walls != self.virtual_walls:
+                    self.virtual_walls = walls
+                    self.map_revision += 1
             case AppReport.CURRENT_ACTION:
                 if (path := _path(p)) is not None and path != self.path:
                     self.path = path

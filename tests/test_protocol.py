@@ -114,3 +114,23 @@ def test_setting_payloads() -> None:
     assert parse_clock("07:05") == time(7, 5)
     assert parse_clock("25:00") is None
     assert parse_clock(None) is None
+
+
+def test_virtual_walls() -> None:
+    """Virtual walls are kept as start and end points; none set clears them, and malformed entries are skipped."""
+    state = ZoozeeState()
+    walls = [[[0.75, -2.85], [3.3, -2.85]], [[0.75, -2.85], [0.75, -4.0]], [[1.0]], "wall"]
+    assert state.apply(Message(code=9, payload=walls)) is True
+    assert state.virtual_walls == (((0.75, -2.85), (3.3, -2.85)), ((0.75, -2.85), (0.75, -4.0)))
+    assert state.map_revision == 1
+
+    state.apply(Message(code=9, payload=walls))
+    assert state.map_revision == 1
+
+    state.apply(Message(code=9, payload=None))
+    assert state.virtual_walls == ()
+    assert state.map_revision == 2
+
+    state.apply(Message(code=9, payload="unexpected"))
+    assert state.virtual_walls == ()
+    assert 9 not in state.extra

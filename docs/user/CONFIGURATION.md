@@ -56,11 +56,12 @@ An image of the map the robot has built:
 
 - Floor in a different color for each room, with the room's number in the middle; walls in dark gray, unexplored
   space transparent.
+- Virtual walls, the lines the robot will not cross, in dark red.
 - The trail of the current clean, or of the last one, in white.
 - The route the robot is about to drive, such as its way back to the dock, as a thin dark line.
 - The dock as a green square, the robot as a red circle with a line showing the direction it faces.
 
-North on the robot's map is up. The image changes when the map, the trail or the route changes, or when the robot
+North on the robot's map is up. The image changes when the map, the virtual walls, the trail or the route changes, or when the robot
 moves more than 10 cm. Its state is the time the image last changed.
 
 ### Sensors
@@ -191,8 +192,8 @@ is refused, and its entities keep their history when its IP address changes.
 ## Diagnostic data
 
 **Download diagnostics** gives the connection status and everything the robot has reported. It leaves out the robot's
-address, device ID, MAC address, Wi-Fi network and the broker login. Maps, the trail and the route are reduced to
-their size, because they show the layout of your home.
+address, device ID, MAC address, Wi-Fi network and the broker login. Maps, the virtual walls, the trail and the route are
+reduced to their size, because they show the layout of your home.
 
 ## Related documentation
 
