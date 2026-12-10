@@ -3,7 +3,6 @@
 # See custom_components/zoozee/manifest.json for the authoritative list
 
 aiomqtt>=2.4.0
-Pillow>=12.0.0
 
 # Note: Home Assistant core dependencies are already available
 # Only list additional packages your integration needs
