@@ -7,7 +7,12 @@ import pytest
 from pytest_homeassistant.common import MockConfigEntry, async_fire_time_changed
 
 from custom_components.zoozee.api.protocol import Message
-from custom_components.zoozee.coordinator.base import ACTIVE_INTERVAL, IDLE_INTERVAL, STALE_AFTER_INTERVALS
+from custom_components.zoozee.coordinator.base import (
+    ACTIVE_INTERVAL,
+    FOLLOW_UP_DELAYS,
+    IDLE_INTERVAL,
+    STALE_AFTER_INTERVALS,
+)
 from homeassistant.config_entries import ConfigEntryState
 from homeassistant.const import STATE_UNAVAILABLE
 from homeassistant.core import HomeAssistant
@@ -45,6 +50,26 @@ async def test_poll_sends_refresh(
     mock_api.sent.clear()
     await _tick(hass, freezer, ACTIVE_INTERVAL)
     assert mock_api.sent == [(42, {"e_map": False, "s_map": False}), (53, 0)]
+
+
+@pytest.mark.usefixtures("init_integration")
+async def test_command_asks_for_status(
+    hass: HomeAssistant, mock_api: FakeZoozeeClient, freezer: FrozenDateTimeFactory
+) -> None:
+    """A command is followed by status requests, so a change the robot does not push still shows."""
+    mock_api.sent.clear()
+    mock_api.reports = []
+    await hass.services.async_call("vacuum", "start", {"entity_id": "vacuum.zoozee_z70"}, blocking=True)
+    assert mock_api.sent == [(26, None)]
+
+    mock_api.reports = [Message(code=22, payload=6)]
+    await _tick(hass, freezer, timedelta(seconds=FOLLOW_UP_DELAYS[0]))
+    assert mock_api.sent[1] == (42, {"e_map": False, "s_map": False})
+    assert hass.states.get("vacuum.zoozee_z70").state == "cleaning"
+
+    mock_api.sent.clear()
+    await _tick(hass, freezer, timedelta(seconds=FOLLOW_UP_DELAYS[1] - FOLLOW_UP_DELAYS[0]))
+    assert (42, {"e_map": False, "s_map": False}) in mock_api.sent
 
 
 @pytest.mark.usefixtures("init_integration")

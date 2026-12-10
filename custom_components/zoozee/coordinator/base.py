@@ -1,6 +1,6 @@
 """Data update coordinator for zoozee."""
 
-from datetime import timedelta
+from datetime import datetime, timedelta
 import time
 from typing import TYPE_CHECKING, Any
 
@@ -19,8 +19,9 @@ from custom_components.zoozee.api.protocol import (
     RobotCommand,
 )
 from custom_components.zoozee.const import DOMAIN, LOGGER
-from homeassistant.core import callback
+from homeassistant.core import CALLBACK_TYPE, callback
 from homeassistant.exceptions import HomeAssistantError
+from homeassistant.helpers.event import async_call_later
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed, UpdateFailedUnreachable
 
 from .state import ZoozeeState
@@ -33,6 +34,7 @@ ACTIVE_INTERVAL = timedelta(seconds=10)
 IDLE_INTERVAL = timedelta(seconds=45)
 STALE_AFTER_INTERVALS = 3
 FIRST_REPLY_TIMEOUT = 10
+FOLLOW_UP_DELAYS = (2, 6)
 
 _ACTIVE_STATUSES = CLEANING_STATUSES | PAUSED_STATUSES | RETURNING_STATUSES
 
@@ -60,6 +62,7 @@ class ZoozeeDataUpdateCoordinator(DataUpdateCoordinator[ZoozeeState]):
         self.state = ZoozeeState()
         self._last_message: float | None = None
         self._auth_failed = False
+        self._follow_ups: list[CALLBACK_TYPE] = []
 
     async def _async_setup(self) -> None:
         """
@@ -156,6 +159,27 @@ class ZoozeeDataUpdateCoordinator(DataUpdateCoordinator[ZoozeeState]):
             await self.client.async_send(code, payload)
         except ZoozeeApiClientError as error:
             raise HomeAssistantError(translation_domain=DOMAIN, translation_key="command_failed") from error
+        self._schedule_follow_ups()
+
+    @callback
+    def _schedule_follow_ups(self) -> None:
+        """Ask for the robot's status shortly after a command, because it does not always report the change itself."""
+        self._cancel_follow_ups()
+        self._follow_ups = [async_call_later(self.hass, delay, self._async_follow_up) for delay in FOLLOW_UP_DELAYS]
+
+    @callback
+    def _cancel_follow_ups(self) -> None:
+        for cancel in self._follow_ups:
+            cancel()
+        self._follow_ups = []
+
+    async def _async_follow_up(self, _now: datetime) -> None:
+        await self.async_refresh()
+
+    async def async_shutdown(self) -> None:
+        """Cancel pending status requests before the coordinator stops."""
+        self._cancel_follow_ups()
+        await super().async_shutdown()
 
     def _is_stale(self) -> bool:
         if self._last_message is None or self.update_interval is None:
