@@ -16,8 +16,7 @@
     "aiomqtt"
   ],
   "requirements": [
-    "aiomqtt>=2.4.0",
-    "Pillow>=12.0.0"
+    "aiomqtt>=2.4.0"
   ],
   "version": "0.1.0"
 }
