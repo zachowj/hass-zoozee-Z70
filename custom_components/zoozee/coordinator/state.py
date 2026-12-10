@@ -22,6 +22,33 @@ def _bool(value: Any) -> bool | None:
 
 
 @dataclass(frozen=True, slots=True)
+class Area:
+    """A part of the map the robot can clean on its own: a smart area (room) or a region the user drew."""
+
+    id: int
+    label: str
+    center: tuple[float, float] | None = None
+
+
+def _area(item: Any) -> Area | None:
+    if not isinstance(item, dict) or (area_id := _int(item.get("id"))) is None:
+        return None
+    label = item.get("label")
+    x, y = _float(item.get("central_point_x")), _float(item.get("central_point_y"))
+    return Area(
+        id=area_id,
+        label=label if isinstance(label, str) else "",
+        center=(x, y) if x is not None and y is not None else None,
+    )
+
+
+def _areas(items: Any) -> tuple[Area, ...] | None:
+    if not isinstance(items, list):
+        return None
+    return tuple(area for item in items if (area := _area(item)) is not None)
+
+
+@dataclass(frozen=True, slots=True)
 class Pose:
     """A position on the map, in metres, with its heading in radians."""
 
@@ -90,6 +117,8 @@ class ZoozeeState:
     do_not_disturb_end: time | None = None
     volume: int | None = None
     carpet_boost: bool | None = None
+    rooms: tuple[Area, ...] | None = None
+    regions: tuple[Area, ...] | None = None
     firmware: str | None = None
     ip_address: str | None = None
     mac: str | None = None
@@ -180,6 +209,15 @@ class ZoozeeState:
                 self.do_not_disturb_end = parse_clock(p.get("e"))
             case AppReport.VOICE_VOLUME if isinstance(p, dict):
                 self.volume = _int(p.get("sound_volume_percent"))
+            case AppReport.SMART_AREA_MODE if isinstance(p, dict) and p.get("command") == "get":
+                data = p.get("data")
+                if (rooms := _areas(data.get("smart_areas") if isinstance(data, dict) else None)) is not None:
+                    if rooms != self.rooms:
+                        self.map_revision += 1
+                    self.rooms = rooms
+            case AppReport.SWEEP_REGION:
+                if (regions := _areas(p)) is not None:
+                    self.regions = regions
             case AppReport.SMART_PRESSURIZATION if isinstance(p, dict):
                 if p.get("result") is not False and (value := _bool(p.get("value"))) is not None:
                     self.carpet_boost = value

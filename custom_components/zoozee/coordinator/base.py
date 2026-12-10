@@ -13,6 +13,7 @@ from custom_components.zoozee.api.protocol import (
     REFRESH_PAYLOAD,
     RETURNING_STATUSES,
     ROOM_MAP_PAYLOAD,
+    SMART_AREA_READ,
     AppReport,
     Message,
     RobotCommand,
@@ -89,10 +90,12 @@ class ZoozeeDataUpdateCoordinator(DataUpdateCoordinator[ZoozeeState]):
         await self._async_request_maps()
 
     async def _async_request_maps(self) -> None:
-        """Ask for the whole floor plan, the room map and the trail of the last clean; none of them arrive unasked."""
+        """Ask for the floor plan, the room map, the last trail, the rooms and the regions; none of them arrive unasked."""
         await self.client.async_send(RobotCommand.REFRESH, MAP_REFRESH_PAYLOAD)
         await self.client.async_send(RobotCommand.DYEING_MAP, ROOM_MAP_PAYLOAD)
         await self.client.async_send(RobotCommand.ROBO_TRACK, 0)
+        await self.client.async_send(RobotCommand.SMART_AREA, SMART_AREA_READ)
+        await self.client.async_send(RobotCommand.GET_SWEEP_REGION)
 
     async def _async_run_client(self) -> None:
         """Run the client's connection loop until the entry unloads."""

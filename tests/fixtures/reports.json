@@ -11,6 +11,32 @@
   { "f": 27, "p": { "e": "07:00", "enable": true, "s": "22:00" } },
   { "f": 60, "p": { "sound_volume_percent": 53 } },
   { "f": 58, "p": { "id": "", "result": true, "value": true } },
+  {
+    "f": 102,
+    "p": {
+      "command": "get",
+      "data": {
+        "smart_areas": [
+          { "central_point_x": 0.6, "central_point_y": 3.72, "clean_mode": 3, "id": 1, "label": "", "mop_mode": 5, "sweep_mode": 4 },
+          { "central_point_x": 0.36, "central_point_y": -0.84, "clean_mode": 3, "id": 2, "label": "", "mop_mode": 5, "sweep_mode": 4 }
+        ]
+      },
+      "id": "ha"
+    }
+  },
+  {
+    "f": 28,
+    "p": [
+      {
+        "id": 1697398288,
+        "label": "office",
+        "number": 0,
+        "points": [{ "x": -1.0, "y": 0.5 }, { "x": -1.0, "y": -0.5 }, { "x": 0.0, "y": -0.5 }, { "x": 0.0, "y": 0.5 }],
+        "rad": -1.570796370506287,
+        "type": 0
+      }
+    ]
+  },
   { "f": 14, "p": { "v": "4.0.0_1867_dev-sdp_vre-20220215" } },
   { "f": 24, "p": { "ip": "192.0.2.10", "mac": "20:4E:F6:00:00:01", "ssid": "test-network" } },
   {

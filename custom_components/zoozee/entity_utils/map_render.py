@@ -5,7 +5,7 @@ from dataclasses import dataclass
 import io
 import math
 
-from PIL import Image, ImageDraw
+from PIL import Image, ImageDraw, ImageFont
 
 from custom_components.zoozee.api.map_decoder import MapLayer
 
@@ -37,6 +37,7 @@ _ROUTE_COLOUR = (60, 70, 80, 255)
 _DOCK_COLOUR = (48, 164, 108, 255)
 _ROBOT_COLOUR = (229, 72, 77, 255)
 _OUTLINE_COLOUR = (255, 255, 255, 255)
+_LABEL_COLOUR = (60, 70, 80, 255)
 
 
 def _signed(value: int) -> int:
@@ -55,12 +56,14 @@ class MapMarkers:
     What is drawn over the floor plan, in map metres.
 
     `track` is where the robot has been, with None where the trail breaks; `path` is the route it is about to take.
+    `labels` are texts drawn centered on a point, such as room numbers.
     """
 
     track: Sequence[tuple[float, float] | None] = ()
     path: Sequence[tuple[float, float]] = ()
     robot: tuple[float, float, float] | None = None
     dock: tuple[float, float] | None = None
+    labels: Sequence[tuple[str, float, float]] = ()
 
 
 def _aligned(floor: MapLayer, rooms: MapLayer) -> bool:
@@ -125,6 +128,17 @@ def render_map(floor: MapLayer, rooms: MapLayer | None, markers: MapMarkers) -> 
         draw.line([to_pixel(x, y) for x, y in segment], fill=_TRACK_COLOUR, width=max(2, scale // 2), joint="curve")
     if len(markers.path) > 1:
         draw.line([to_pixel(x, y) for x, y in markers.path], fill=_ROUTE_COLOUR, width=max(1, scale // 3))
+    font = ImageFont.load_default(size=max(18, scale * 9))
+    for text, x, y in markers.labels:
+        draw.text(
+            to_pixel(x, y),
+            text,
+            fill=_LABEL_COLOUR,
+            font=font,
+            anchor="mm",
+            stroke_width=2,
+            stroke_fill=_OUTLINE_COLOUR,
+        )
     radius = max(3, scale * 3)
     if markers.dock is not None:
         x, y = to_pixel(*markers.dock)

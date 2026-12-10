@@ -34,6 +34,7 @@ The robot itself, named after the device.
 | Return to dock | Sends the robot to its dock.                                     |
 | Locate         | Makes the robot announce itself.                                 |
 | Clean spot     | Cleans a small area around the spot where the robot is now.      |
+| Clean areas    | Cleans rooms or regions; see [Cleaning rooms](#cleaning-rooms).  |
 | Fan speed      | Suction level: `quiet`, `normal`, `high` or `max`.               |
 | Send command   | Sends a raw protocol command; see [Send command](#send-command). |
 
@@ -53,7 +54,8 @@ The **Status** sensor shows the detailed status.
 
 An image of the map the robot has built:
 
-- Floor in a different color for each room, walls in dark gray, unexplored space transparent.
+- Floor in a different color for each room, with the room's number in the middle; walls in dark gray, unexplored
+  space transparent.
 - The trail of the current clean, or of the last one, in white.
 - The route the robot is about to drive, such as its way back to the dock, as a thin dark line.
 - The dock as a green square, the robot as a red circle with a line showing the direction it faces.
@@ -79,8 +81,8 @@ Cleaning region, Region cleaning paused, Cleaning drawn area, Drawn area cleanin
 cleaning paused, Exploring, Exploring paused, Edge cleaning, Edge cleaning paused, Online, Offline, Updating firmware,
 Updating voice pack and Connecting.
 
-Some of these come from features this integration cannot start yet, such as room or edge cleaning; they still show
-when a clean of that kind runs.
+Some of these come from features this integration cannot start yet, such as edge cleaning or drawn areas; they still
+show when a clean of that kind runs.
 
 ### Binary sensors
 
@@ -105,6 +107,27 @@ change made in the app shows up here too.
 
 Changing one end of the do-not-disturb period keeps the other end and whether the period is on. Until the robot has
 reported its do-not-disturb setting, changing it is refused, so the robot's own times are never overwritten.
+
+## Cleaning rooms
+
+The robot offers two kinds of areas, which Home Assistant calls segments:
+
+- **Rooms**, the partitions the robot made when it mapped your home. The robot keeps no names for them, so they are
+  called Room 1, Room 2 and so on. The **Map** image shows each room's number in the middle of the room.
+- **Regions**, the areas you drew in the zoozee app, with the names you gave them there.
+
+To clean by area, map the segments to the areas of your home once:
+
+1. Open the vacuum and select **Clean areas**.
+2. Select **Configure area mapping**.
+3. Choose the area for each room or region, and save.
+
+Then select areas under **Clean areas** and **Start cleaning**, or use the `vacuum.clean_area` action. The areas are
+cleaned in the order given. One request cleans either rooms or regions, not both; a request that mixes them is
+refused.
+
+When the robot's rooms or regions change, for example after it mapped your home again, Home Assistant shows a repair
+asking you to map them again.
 
 ## Actions
 

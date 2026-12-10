@@ -89,6 +89,28 @@ actions:
       entity_id: vacuum.zoozee_z70
 ```
 
+### Clean the kitchen after dinner
+
+Cleans one area of your home. Map the vacuum's rooms to areas first: see [Cleaning
+rooms](CONFIGURATION.md#cleaning-rooms).
+
+```yaml
+alias: Clean the kitchen after dinner
+triggers:
+  - trigger: time
+    at: "20:00:00"
+conditions:
+  - condition: state
+    entity_id: vacuum.zoozee_z70
+    state: docked
+actions:
+  - action: vacuum.clean_area
+    target:
+      entity_id: vacuum.zoozee_z70
+    data:
+      cleaning_area_id: kitchen
+```
+
 ### Drive to a spot to empty the dust bin
 
 Sends the robot to a fixed place, such as next to the trash can. Find the coordinates as described in [`zoozee.go_to`](CONFIGURATION.md#zoozeego_to).

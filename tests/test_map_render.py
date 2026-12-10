@@ -64,3 +64,10 @@ def test_render_trail_with_breaks() -> None:
     white = (255, 255, 255, 255)
     assert white not in plain.get_flattened_data()
     assert white in trail.get_flattened_data()
+
+
+def test_render_labels() -> None:
+    """Room numbers are drawn at their centers."""
+    plain = _draw(None, MapMarkers())
+    labelled = _draw(None, MapMarkers(labels=[("1", -1.0, 0.0), ("2", 0.5, 0.0)]))
+    assert plain.tobytes() != labelled.tobytes()

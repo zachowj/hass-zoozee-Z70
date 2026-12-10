@@ -80,6 +80,7 @@ class ZoozeeMapImage(ImageEntity, ZoozeeEntity):
                 path=state.path,
                 robot=None if pose is None else (pose.x, pose.y, pose.yaw),
                 dock=None if dock is None else (dock.x, dock.y),
+                labels=[(str(room.id), *room.center) for room in state.rooms or () if room.center is not None],
             )
             self._png = await self.hass.async_add_executor_job(render_map, state.floor_map, state.room_map, markers)
         return self._png

@@ -80,6 +80,7 @@ class RobotCommand(IntEnum):
     GET_DO_NOT_DISTURB = 62
     SET_DO_NOT_DISTURB = 63
     GET_SWEEP_REGION = 64
+    START_SWEEP_REGION = 68
     LOAD_MAP = 72
     SMART_PRESSURIZATION = 83
     VOICE_VOLUME = 86
@@ -307,6 +308,29 @@ def carpet_boost(*, enable: bool) -> dict[str, Any]:
     return {"id": REQUEST_ID, "value": enable}
 
 
+def start_smart_sweep(area_ids: list[int]) -> dict[str, Any]:
+    """
+    Build the DYEING_MAP payload that cleans smart areas (rooms), in the order given.
+
+    Returns:
+        The payload.
+
+    """
+    areas = [{"id": area_id, "number": order} for order, area_id in enumerate(area_ids, start=1)]
+    return {"id": REQUEST_ID, "command": "start_smart_sweep", "param": {"sweep_areas": areas}}
+
+
+def start_sweep_region(region_ids: list[int]) -> list[dict[str, int]]:
+    """
+    Build the START_SWEEP_REGION payload that cleans regions, in the order given.
+
+    Returns:
+        The payload.
+
+    """
+    return [{"id": region_id, "number": order} for order, region_id in enumerate(region_ids, start=1)]
+
+
 def point(x: float, y: float) -> dict[str, float]:
     """
     Build the coordinate payload of SWEEP_SPOT and MOVE_TO.
@@ -323,3 +347,4 @@ MAP_REFRESH_PAYLOAD: dict[str, bool] = {"e_map": True, "s_map": False}
 ROOM_MAP_PAYLOAD: dict[str, str] = {"id": REQUEST_ID, "command": "require"}
 TRACK_BREAK = 88888888.0
 CARPET_BOOST_READ: dict[str, str] = {"id": ""}
+SMART_AREA_READ: dict[str, str] = {"id": REQUEST_ID, "command": "get"}

@@ -35,6 +35,8 @@ Other zoozee or Lambot models may speak the same protocol, but only the Z70 has 
 
 - **Start, pause, stop and send the robot home**, and play its locate sound.
 - **Set the suction level**: quiet, normal, high or max.
+- **Clean selected rooms**, or the regions you drew in the app, from Home Assistant's area controls or with
+  `vacuum.clean_area`.
 - **Spot clean** where the robot is standing, or **drive it to a point** on its map with the `zoozee.go_to` action.
 - **See the map** the robot has built, with its rooms in different colors, the trail of the last clean, the dock and
   where the robot is now. The map updates while the robot cleans.
@@ -48,7 +50,7 @@ The robot tells Home Assistant about most changes as they happen, so states upda
 
 | Platform        | Entities                                                                                                                        |
 | --------------- | ------------------------------------------------------------------------------------------------------------------------------- |
-| `vacuum`        | The robot: start, pause, stop, return to dock, locate, spot clean, fan speed                                                    |
+| `vacuum`        | The robot: start, pause, stop, return to dock, locate, spot clean, fan speed, clean by area                                     |
 | `image`         | Map                                                                                                                             |
 | `sensor`        | Battery, Status, Cleaning time, Cleaned area; IP address, Wi-Fi network and board temperature (diagnostic, disabled by default) |
 | `binary_sensor` | Charging, Water tank                                                                                                            |
@@ -110,8 +112,9 @@ That is all most people need. Every setting, and what to do when the device ID i
 
 ## Known limitations
 
-- **No room cleaning yet.** The map shows the robot's rooms, but starting a clean of selected rooms is not supported
-  yet.
+- **Rooms have numbers, not names.** The robot stores no names for its rooms, so they appear as Room 1, Room 2 and so
+  on; the map shows which number is which room. Regions keep the names given in the app.
+- **Rooms and regions cannot be cleaned together** in one request.
 - **Mop mode cannot be changed yet.** Its command has not been worked out.
 - **No error reports yet.** When the robot gets stuck or a brush jams, Home Assistant does not show it.
 - **Virtual walls and no-go zones** are not drawn on the map.

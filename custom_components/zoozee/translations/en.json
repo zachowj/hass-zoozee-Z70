@@ -208,6 +208,12 @@
     },
     "setting_not_loaded": {
       "message": "The robot has not reported its do-not-disturb setting yet. Try again in a moment."
+    },
+    "unknown_segment": {
+      "message": "The robot has no room or region {segment_ids}. Map the vacuum's rooms to areas again."
+    },
+    "rooms_and_regions": {
+      "message": "The robot cleans rooms or regions, not both at once. Choose areas mapped only to rooms, or only to regions."
     }
   },
   "services": {

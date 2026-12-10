@@ -1,6 +1,6 @@
 """The Z70 as a Home Assistant vacuum."""
 
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from custom_components.zoozee.api.protocol import (
     CLEANING_STATUSES,
@@ -11,18 +11,47 @@ from custom_components.zoozee.api.protocol import (
     FanSpeed,
     RobotCommand,
     point,
+    start_smart_sweep,
+    start_sweep_region,
 )
 from custom_components.zoozee.const import DOMAIN
 from custom_components.zoozee.entity import ZoozeeEntity
 from homeassistant.components.vacuum import (
+    Segment,
     StateVacuumEntity,
     StateVacuumEntityDescription,
     VacuumActivity,
     VacuumEntityFeature,
 )
+from homeassistant.core import callback
 from homeassistant.exceptions import ServiceValidationError
 
+if TYPE_CHECKING:
+    from custom_components.zoozee.coordinator import ZoozeeState
+
 ENTITY_DESCRIPTION = StateVacuumEntityDescription(key="vacuum", translation_key="vacuum", name=None)
+
+ROOM_PREFIX = "room_"
+REGION_PREFIX = "region_"
+
+
+def _segments(state: ZoozeeState) -> list[Segment] | None:
+    """
+    List the rooms and regions the robot can clean, once it has reported both.
+
+    Rooms are the robot's smart areas, which have no names on this robot; regions are the areas the user drew in the
+    app, with the names given there.
+    """
+    if state.rooms is None or state.regions is None:
+        return None
+    return [
+        *(Segment(id=f"{ROOM_PREFIX}{room.id}", name=room.label or f"Room {room.id}") for room in state.rooms),
+        *(
+            Segment(id=f"{REGION_PREFIX}{region.id}", name=region.label or f"Region {region.id}")
+            for region in state.regions
+        ),
+    ]
+
 
 FAN_SPEEDS = {speed.name.lower(): speed for speed in (FanSpeed.QUIET, FanSpeed.NORMAL, FanSpeed.HIGH, FanSpeed.MAX)}
 
@@ -41,6 +70,7 @@ class ZoozeeVacuum(StateVacuumEntity, ZoozeeEntity):
         | VacuumEntityFeature.LOCATE
         | VacuumEntityFeature.CLEAN_SPOT
         | VacuumEntityFeature.SEND_COMMAND
+        | VacuumEntityFeature.CLEAN_AREA
     )
 
     @property
@@ -139,6 +169,43 @@ class ZoozeeVacuum(StateVacuumEntity, ZoozeeEntity):
                 translation_placeholders={"command": command},
             ) from error
         await self.coordinator.async_command(code, params)
+
+    async def async_get_segments(self) -> list[Segment]:
+        """Return the rooms and regions the robot can clean."""
+        return _segments(self.coordinator.data) or []
+
+    async def async_clean_segments(self, segment_ids: list[str], **kwargs: Any) -> None:
+        """
+        Clean rooms, or regions, in the order given.
+
+        Raises:
+            ServiceValidationError: If rooms and regions are mixed, or an ID is not one the robot has.
+
+        """
+        known = {segment.id for segment in _segments(self.coordinator.data) or []}
+        if unknown := [segment_id for segment_id in segment_ids if segment_id not in known]:
+            raise ServiceValidationError(
+                translation_domain=DOMAIN,
+                translation_key="unknown_segment",
+                translation_placeholders={"segment_ids": ", ".join(unknown)},
+            )
+        rooms = [int(i.removeprefix(ROOM_PREFIX)) for i in segment_ids if i.startswith(ROOM_PREFIX)]
+        regions = [int(i.removeprefix(REGION_PREFIX)) for i in segment_ids if i.startswith(REGION_PREFIX)]
+        if rooms and regions:
+            raise ServiceValidationError(translation_domain=DOMAIN, translation_key="rooms_and_regions")
+        if rooms:
+            await self.coordinator.async_command(RobotCommand.DYEING_MAP, start_smart_sweep(rooms))
+        elif regions:
+            await self.coordinator.async_command(RobotCommand.START_SWEEP_REGION, start_sweep_region(regions))
+
+    @callback
+    def _handle_coordinator_update(self) -> None:
+        """Raise a repair issue when the robot's rooms or regions no longer match what was mapped to areas."""
+        super()._handle_coordinator_update()
+        if (current := _segments(self.coordinator.data)) is None or (last_seen := self.last_seen_segments) is None:
+            return
+        if {segment.id for segment in current} != {segment.id for segment in last_seen}:
+            self.async_create_segments_issue()
 
     async def async_go_to(self, x: float, y: float) -> None:
         """Drive the robot to a point on its map, in metres."""
