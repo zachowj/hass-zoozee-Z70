@@ -1,6 +1,6 @@
-# zoozee Z70 robot vacuum
-
 <!-- ha-marketplace:exclude-start -->
+
+# zoozee Z70 robot vacuum
 
 [![GitHub Release][releases-shield]][releases]
 [![GitHub Activity][commits-shield]][commits]
@@ -77,11 +77,11 @@ Automation and dashboard examples: [Examples](docs/user/EXAMPLES.md).
 - The Z70 on your Wi-Fi network, with a fixed IP address reserved for it in your router.
 - Home Assistant able to reach the robot on TCP port 19883.
 
+<!-- ha-marketplace:exclude-start -->
+
 ### Install
 
 In the Marketplace, open this repository and select **Download**. It loads right away, without a restart.
-
-<!-- ha-marketplace:exclude-start -->
 
 [![Open your Home Assistant instance and open this repository in the Marketplace.](https://my.home-assistant.io/badges/marketplace_repository.svg)](https://my.home-assistant.io/redirect/marketplace_repository/?owner=zachowj&repository=hass-zoozee-Z70&category=integration)
 
@@ -258,10 +258,6 @@ This project is licensed under the MIT License - see the [LICENSE](LICENSE) file
 
 ---
 
-**Made with ❤️ by [@zachowj][user_profile]**
-
----
-
 [checks]: https://github.com/zachowj/hass-zoozee-Z70/actions/workflows/lint.yml
 [checks-shield]: https://img.shields.io/github/actions/workflow/status/zachowj/hass-zoozee-Z70/lint.yml?branch=main&label=checks&style=for-the-badge
 [commits-shield]: https://img.shields.io/github/commit-activity/y/zachowj/hass-zoozee-Z70.svg?style=for-the-badge
@@ -270,4 +266,3 @@ This project is licensed under the MIT License - see the [LICENSE](LICENSE) file
 [maintenance-shield]: https://img.shields.io/badge/maintainer-%40zachowj-blue.svg?style=for-the-badge
 [releases-shield]: https://img.shields.io/github/release/zachowj/hass-zoozee-Z70.svg?style=for-the-badge
 [releases]: https://github.com/zachowj/hass-zoozee-Z70/releases
-[user_profile]: https://github.com/zachowj
